@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dugouts &amp; Dragons</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<main class="app-shell">
+    <header class="site-header">
+        <p class="eyebrow">Dugouts &amp; Dragons</p>
+        <h1>Card-powered baseball strategy.</h1>
+        <p class="lede">Build a lineup, read the pitch, and play the next inning.</p>
+    </header>
+
+    <p id="error-banner" class="error-banner" role="alert" hidden></p>
+
+    <section id="view-auth" class="view" aria-labelledby="auth-heading">
+        <h2 id="auth-heading">Sign in to the clubhouse</h2>
+        <p>Authentication arrives in Commit 2. This shell is ready for the auth flow.</p>
+        <button type="button" disabled>Sign in</button>
+    </section>
+
+    <section id="view-lobby" class="view" aria-labelledby="lobby-heading" hidden>
+        <h2 id="lobby-heading">Lobby</h2>
+        <p>Find an opponent, tune your loadout, and join a game.</p>
+    </section>
+
+    <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
+        <h2 id="game-heading">Game</h2>
+        <p>The field, count, and turn controls arrive in later commits.</p>
+    </section>
+</main>
+<script type="module" src="/js/api.js"></script>
+</body>
+</html>
