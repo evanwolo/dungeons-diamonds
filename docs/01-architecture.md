@@ -191,7 +191,7 @@ Dependency flow is strictly unidirectional:
 3. Browser submits `{ username, password, nonce }` to `POST /api/auth/register`.
 4. Inside a `@Transactional` block, `NonceService` executes `SELECT * FROM registration_nonces WHERE nonce_token = ? FOR UPDATE` and verifies all five conditions: row exists, unused, unexpired, IP matches, and User-Agent matches.
 5. On failure, throws `InvalidNonceException` (HTTP `400`, `code = "INVALID_NONCE"`).
-6. On success, immediately updates `used = TRUE`, hashes the password with `BCryptPasswordEncoder`, inserts the `users` row, and calls `LoadoutService.provisionStarterKit(userId)`.
+6. On success, immediately updates `used = TRUE`, hashes the password with `BCryptPasswordEncoder`, and inserts the `users` row. Starter-kit provisioning is deferred to commit 6, when `LoadoutService` is introduced; registration must not depend on that service during commit 2.
 
 ### 4.2 Session Enforcement
 

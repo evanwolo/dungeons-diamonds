@@ -1,6 +1,10 @@
 package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.dto.ApiError;
+import com.dugoutsanddragons.exception.InvalidCredentialsException;
+import com.dugoutsanddragons.exception.InvalidNonceException;
+import com.dugoutsanddragons.exception.UnauthorizedException;
+import com.dugoutsanddragons.exception.UsernameTakenException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +25,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError("VALIDATION_ERROR", "Request validation failed."));
+    }
+
+    @ExceptionHandler(InvalidNonceException.class)
+    public ResponseEntity<ApiError> handleInvalidNonce(InvalidNonceException exception) {
+        return ResponseEntity.badRequest().body(new ApiError("INVALID_NONCE", exception.getMessage()));
+    }
+
+    @ExceptionHandler(UsernameTakenException.class)
+    public ResponseEntity<ApiError> handleUsernameTaken(UsernameTakenException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("USERNAME_TAKEN", exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError("INVALID_CREDENTIALS", exception.getMessage()));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiError> handleUnauthorized(UnauthorizedException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError("UNAUTHORIZED", exception.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)
