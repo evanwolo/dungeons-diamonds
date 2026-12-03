@@ -58,7 +58,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public AuthDtos.AuthResponse me(HttpServletRequest request) {
-        return toResponse((User) request.getAttribute("authUser"));
+        return toResponse(authService.restore((User) request.getAttribute("authUser")));
     }
 
     private AuthDtos.AuthResponse toResponse(User user) {

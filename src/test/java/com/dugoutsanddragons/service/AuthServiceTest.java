@@ -34,12 +34,13 @@ class AuthServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private SessionRepository sessionRepository;
     @Mock private NonceService nonceService;
+    @Mock private LoadoutService loadouts;
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, sessionRepository, nonceService,
-                new AppProperties("DD_SESSION", 24, 10));
+                new AppProperties("DD_SESSION", 24, 10), loadouts);
     }
 
     @Test

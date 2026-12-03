@@ -2,18 +2,36 @@ package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.exception.InvalidCredentialsException;
+import com.dugoutsanddragons.exception.InvalidLoadoutException;
 import com.dugoutsanddragons.exception.InvalidNonceException;
 import com.dugoutsanddragons.exception.UnauthorizedException;
 import com.dugoutsanddragons.exception.UsernameTakenException;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(InvalidLoadoutException.class)
+    public ResponseEntity<ApiError> handleInvalidLoadout(InvalidLoadoutException exception) {
+        return ResponseEntity.badRequest().body(new ApiError("INVALID_LOADOUT", exception.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException exception,
+                                                         HttpServletRequest request) {
+        if ("PUT".equals(request.getMethod())
+                && (request.getContextPath() + "/api/loadout").equals(request.getRequestURI())) {
+            return handleInvalidLoadout(new InvalidLoadoutException("The loadout body is invalid."));
+        }
+        return ResponseEntity.badRequest().body(new ApiError("VALIDATION_ERROR", "Request body is invalid."));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {

@@ -53,6 +53,18 @@
             <input id="lobby-message" required disabled>
             <button id="lobby-send" type="submit" disabled>Send</button>
         </form>
+        <section aria-labelledby="loadout-heading">
+            <h3 id="loadout-heading">Loadout</h3>
+            <p id="loadout-status" role="status"></p>
+            <form id="loadout-form" hidden>
+                <p id="loadout-cost" aria-live="polite"></p>
+                <fieldset id="loadout-fields">
+                    <legend>Assignments</legend>
+                    <div id="loadout-slots"></div>
+                    <button type="submit">Save loadout</button>
+                </fieldset>
+            </form>
+        </section>
     </section>
 
     <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
@@ -64,7 +76,16 @@
     import { onViewChange } from '/js/api.js';
     import { initializeAuth } from '/js/auth.js';
     import { startLobby, stopLobby } from '/js/lobby.js';
-    onViewChange(view => view === 'view-lobby' ? startLobby() : stopLobby());
+    import { startLoadout, stopLoadout } from '/js/loadout.js';
+    onViewChange(view => {
+        if (view === 'view-lobby') {
+            startLobby();
+            startLoadout();
+        } else {
+            stopLobby();
+            stopLoadout();
+        }
+    });
     initializeAuth();
 </script>
 </body>

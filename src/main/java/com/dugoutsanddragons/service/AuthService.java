@@ -24,14 +24,17 @@ public class AuthService {
     private final SessionRepository sessionRepository;
     private final NonceService nonceService;
     private final AppProperties properties;
+    private final LoadoutService loadouts;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public AuthService(UserRepository userRepository, SessionRepository sessionRepository, NonceService nonceService, AppProperties properties) {
+    public AuthService(UserRepository userRepository, SessionRepository sessionRepository, NonceService nonceService,
+                       AppProperties properties, LoadoutService loadouts) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.nonceService = nonceService;
         this.properties = properties;
+        this.loadouts = loadouts;
     }
 
     public NonceService.NonceIssue issueNonce(String ipAddress, String userAgent) {
@@ -44,12 +47,14 @@ public class AuthService {
         if (userRepository.findByUsername(request.username()).isPresent()) {
             throw new UsernameTakenException();
         }
+        long userId;
         try {
-            long userId = userRepository.insert(request.username(), passwordEncoder.encode(request.password()));
-            return new User(userId, request.username(), null);
+            userId = userRepository.insert(request.username(), passwordEncoder.encode(request.password()));
         } catch (DuplicateKeyException exception) {
             throw new UsernameTakenException();
         }
+        loadouts.provisionStarterIfEmpty(userId);
+        return new User(userId, request.username(), null);
     }
 
     @Transactional
@@ -59,6 +64,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), stored.passwordHash())) {
             throw new InvalidCredentialsException();
         }
+        loadouts.provisionStarterIfEmpty(stored.user().id());
         String token = HexFormat.of().formatHex(secureRandom.generateSeed(32));
         Instant expiresAt = Instant.now().plus(properties.sessionTtlHours(), ChronoUnit.HOURS);
         sessionRepository.insert(new Session(token, stored.user().id(), bounded(ipAddress, 64), bounded(userAgent, 512), expiresAt));
@@ -71,6 +77,11 @@ public class AuthService {
         }
         Session session = sessionRepository.findValid(token, Instant.now()).orElseThrow(UnauthorizedException::new);
         return userRepository.findById(session.userId()).orElseThrow(UnauthorizedException::new);
+    }
+
+    public User restore(User user) {
+        loadouts.provisionStarterIfEmpty(user.id());
+        return user;
     }
 
     public void logout(String token) {

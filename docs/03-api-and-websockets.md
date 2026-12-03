@@ -19,8 +19,18 @@ This document is the exact wire contract between the Spring Boot backend and the
 ## 3. Collection & Loadout Endpoints
 
 - `GET /api/cards` (protected): returns all owned cards with `id`, `cardType`, `rarity`, `origin`, `name`, `loadoutCost`, `traitCode`, and `payload`.
-- `GET /api/loadout` (protected): returns `totalCost`, `maxCost`, stadium, pitcher, batter, pitch, equipment, and tactical deck assignments.
-- `PUT /api/loadout` (protected): validates ownership, required slot counts (4 batters, 1 pitcher, 2–4 pitches, at most 2 equipment per player, 1 stadium, 6–10 tactical plays), and `totalCost <= 30`; returns the updated summary or `400 INVALID_LOADOUT`.
+- `GET /api/loadout` (protected): returns `{ totalCost, maxCost, slots }`, with `maxCost = 30`.
+- `PUT /api/loadout` (protected): accepts `{ slots }` and atomically replaces the current loadout. Returns the same summary as GET or `400 INVALID_LOADOUT`.
+- Each slot is `{ slotType, slotIndex, cardId, attachedToCardId }`. All referenced cards must be owned by the session user. Each slotted card must match its slot type; only equipment has a non-null attachment.
+- Assign four distinct `BATTER` cards in indexes 0–3; one `PITCHER` at 0; two to four distinct `PITCH` cards in indexes 0–3; zero to ten distinct `EQUIPMENT` cards in indexes 0–9; one `STADIUM` at 0; and six to ten distinct tactical `PLAY` cards (`tier = TACTICAL`) in `TACTICAL_DECK` indexes 0–9. Slot indexes are unique within each type. Equipment must attach to a batter or pitcher in the same loadout, respect `slotTarget`, and be limited to two pieces per attached card.
+- The sum of `loadout_cost` across slotted cards must be at most 30.
+
+### Starter Kit (21 / 30 Points)
+
+- Grant the six seed Basic Play cards (0 points); never slot them.
+- Grant and equip Ironworks Field (1 point), three common and one uncommon procedural batter (5 points), one uncommon procedural pitcher (2 points), two common and one rare procedural pitch (5 points), two common procedural equipment cards (2 points), and six common procedural tactical plays (6 points).
+- Attach one eligible equipment card to batter slot 0 and the other eligible equipment card to the pitcher. Derive generation seeds deterministically from the user ID and persist each generated card's seed.
+- Provision the kit atomically when registering. On a successful login or authenticated `GET /api/auth/me`, backfill only if the account has zero rows in `user_cards`. A concurrent request must not grant a second kit.
 
 ## 4. Lobby & Matchmaking Endpoints
 

@@ -32,7 +32,8 @@ import org.springframework.test.web.servlet.ResultActions;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.sql.init.mode=always"
+        "spring.sql.init.mode=always",
+        "spring.sql.init.data-locations=classpath:seed.sql"
 })
 @AutoConfigureMockMvc
 class AuthControllerTest {
