@@ -72,7 +72,28 @@
 
     <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
         <h2 id="game-heading">Game</h2>
-        <p>The field, count, and turn controls arrive in later commits.</p>
+        <p id="game-status" role="status"></p>
+        <button id="game-refresh" type="button">Refresh game</button>
+        <p id="game-score"></p>
+        <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
+        <p id="game-batter"></p>
+        <p id="game-pitcher"></p>
+        <p id="game-hint" hidden></p>
+        <form id="game-move" hidden>
+            <fieldset id="game-move-fields">
+                <legend>Your move</legend>
+                <div id="game-pitch-field">
+                    <label for="game-pitch">Pitch</label>
+                    <select id="game-pitch" required></select>
+                </div>
+                <label for="game-play">Play</label>
+                <select id="game-play" required></select>
+                <button type="submit">Submit move</button>
+            </fieldset>
+        </form>
+        <h3>Recent plays</h3>
+        <p id="game-telemetry" hidden></p>
+        <ul id="game-events"></ul>
     </section>
 </main>
 <script type="module">
@@ -80,7 +101,9 @@
     import { initializeAuth } from '/js/auth.js';
     import { startLobby, stopLobby } from '/js/lobby.js';
     import { startLoadout, stopLoadout } from '/js/loadout.js';
+    import { startGame, stopGame } from '/js/game.js';
     onViewChange(view => {
+        if (view !== 'view-game') stopGame();
         if (view === 'view-lobby') {
             startLobby();
             startLoadout();
@@ -88,6 +111,7 @@
             stopLobby();
             stopLoadout();
         }
+        if (view === 'view-game') startGame(document.querySelector('#view-game').dataset.gameId);
     });
     initializeAuth();
 </script>
