@@ -103,6 +103,19 @@ public class LoadoutService {
                 row.slotIndex(), row.cardId(), row.attachedToCardId())).toList();
     }
 
+    record LockedLoadout(List<Slot> slots, Map<Long, Card> cards) {}
+
+    boolean lockPlayer(long userId) {
+        return loadouts.lockUser(userId);
+    }
+
+    LockedLoadout validatedLoadout(long userId) {
+        var slots = readSlots(userId);
+        var owned = ownedById(userId);
+        validate(slots, owned);
+        return new LockedLoadout(slots, Map.copyOf(owned));
+    }
+
     private void replaceSlots(long userId, List<Slot> slots) {
         loadouts.replace(userId, slots.stream().map(slot -> new SlotRow(slot.slotType().name(),
                 slot.slotIndex(), slot.cardId(), slot.attachedToCardId())).toList());

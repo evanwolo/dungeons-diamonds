@@ -34,9 +34,10 @@ This document is the exact wire contract between the Spring Boot backend and the
 
 ## 4. Lobby & Matchmaking Endpoints
 
-- `GET /api/lobby/state` (protected): returns online players, pending challenges, and recent lobby chat.
-- `POST /api/lobby/challenges` (protected): accepts `{ "challengedUserId" }`; returns `201 { "challengeId", "status": "PENDING" }`; rejects `SELF_CHALLENGE`, `TARGET_UNAVAILABLE`, and `DUPLICATE_CHALLENGE`.
-- `POST /api/lobby/challenges/{challengeId}/respond` (protected): accepts `{ "action": "ACCEPT" | "DECLINE" }`; returns status and game ID; rejects `FORBIDDEN` and `CHALLENGE_NOT_PENDING`.
+- `GET /api/lobby/state` (protected): returns `{ onlinePlayers, pendingChallenges, recentChat }`. Pending challenges are limited to those involving the caller, with `{ challengeId, challengerId, challengerUsername, challengedId, challengedUsername, createdAt }`. Recent chat contains the latest 50 lobby messages, oldest first, using the `CHAT_MESSAGE` payload shape.
+- `POST /api/lobby/challenges` (protected): accepts `{ "challengedUserId" }`; returns `201 { "challengeId", "status": "PENDING" }`. Both players must be in the lobby without an active game. Reject self-challenges with `400 SELF_CHALLENGE`, unavailable players with `409 TARGET_UNAVAILABLE`, and an existing pending challenge in either direction with `409 DUPLICATE_CHALLENGE`.
+- `POST /api/lobby/challenges/{challengeId}/respond` (protected): accepts `{ "action": "ACCEPT" | "DECLINE" }`; returns `{ status, gameId }`, with `gameId = null` for `DECLINED`. Only the challenged player may respond (`403 FORBIDDEN`); a non-pending challenge returns `409 CHALLENGE_NOT_PENDING`.
+- Acceptance rechecks availability (`409 TARGET_UNAVAILABLE`) and both loadouts (`400 INVALID_LOADOUT`). The challenged player is home, supplies the stadium, and pitches first. The game, initial state, roster and tactical snapshots, acceptance, and cancellation of both players' other pending challenges commit atomically. Presence and WebSocket notifications change only after commit.
 
 ## 5. Gameplay Endpoints
 

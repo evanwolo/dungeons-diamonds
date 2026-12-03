@@ -3,6 +3,7 @@ package com.dugoutsanddragons.controller;
 import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.exception.InvalidCredentialsException;
 import com.dugoutsanddragons.exception.InvalidLoadoutException;
+import com.dugoutsanddragons.exception.LobbyException;
 import com.dugoutsanddragons.exception.InvalidNonceException;
 import com.dugoutsanddragons.exception.UnauthorizedException;
 import com.dugoutsanddragons.exception.UsernameTakenException;
@@ -17,6 +18,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(LobbyException.class)
+    public ResponseEntity<ApiError> handleLobbyError(LobbyException exception) {
+        HttpStatus status = switch (exception.reason()) {
+            case SELF_CHALLENGE, VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case TARGET_UNAVAILABLE, DUPLICATE_CHALLENGE, CHALLENGE_NOT_PENDING -> HttpStatus.CONFLICT;
+        };
+        return ResponseEntity.status(status).body(new ApiError(exception.reason().name(), exception.getMessage()));
+    }
 
     @ExceptionHandler(InvalidLoadoutException.class)
     public ResponseEntity<ApiError> handleInvalidLoadout(InvalidLoadoutException exception) {

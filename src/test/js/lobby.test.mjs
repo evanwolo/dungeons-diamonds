@@ -4,11 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { SourceTextModule, createContext } from 'node:vm';
 
 const root = new URL('../../main/resources/static/js/', import.meta.url);
-const [wsSource, lobbySource] = await Promise.all(
-    ['ws.js', 'lobby.js'].map(file => readFile(new URL(file, root), 'utf8'))
+const [wsSource, lobbySource, apiSource] = await Promise.all(
+    ['ws.js', 'lobby.js', 'api.js'].map(file => readFile(new URL(file, root), 'utf8'))
 );
 
-async function setup() {
+async function setup(handler = () => ({ onlinePlayers: [], pendingChallenges: [], recentChat: [] })) {
     const sockets = [];
     const timers = new Map();
     let timerId = 0;
@@ -34,29 +34,41 @@ async function setup() {
 
     function element() {
         return {
-            children: [], value: '', textContent: '',
+            children: [], value: '', textContent: '', dataset: {},
             replaceChildren(...children) { this.children = children; },
-            append(child) { this.children.push(child); }
+            append(...children) { this.children.push(...children); }
         };
     }
 
-    const elements = new Map(['status', 'players', 'chat', 'chat-form', 'message', 'send']
+    const elements = new Map(['status', 'players', 'chat', 'chat-form', 'message', 'send', 'challenges', 'challenge-status']
         .map(id => [id, element()]));
+    for (const id of ['view-auth', 'view-lobby', 'view-game', 'session-bar', 'current-user', 'password', 'error-banner']) {
+        elements.set(id, { ...element(), id, hidden: id === 'view-game' });
+    }
+    elements.get('current-user').textContent = 'alice';
+    const requests = [];
     const context = createContext({
         URL, WebSocket: Socket,
         location: new URL('https://example.test/'),
         document: {
-            querySelector: selector => elements.get(selector.slice('#lobby-'.length)),
+            querySelector: selector => elements.get(selector.replace(/^#lobby-/, '').replace(/^#/, '')),
+            querySelectorAll: () => ['view-auth', 'view-lobby', 'view-game'].map(id => elements.get(id)),
             createElement: element
+        },
+        async fetch(path, options) {
+            const request = { path, method: options.method, body: options.body && JSON.parse(options.body) };
+            requests.push(request);
+            return { status: 200, ok: true, json: async () => handler(request) };
         },
         setTimeout(handler) { timers.set(++timerId, handler); return timerId; },
         clearTimeout(id) { timers.delete(id); }
     });
     const lobby = new SourceTextModule(lobbySource, { context });
     const ws = new SourceTextModule(wsSource, { context });
-    await lobby.link(() => ws);
+    const api = new SourceTextModule(apiSource, { context });
+    await lobby.link(specifier => specifier === './ws.js' ? ws : api);
     await lobby.evaluate();
-    return { ...lobby.namespace, sockets, timers, elements };
+    return { ...lobby.namespace, sockets, timers, elements, requests };
 }
 
 test('joins the lobby and renders presence and chat as text', async () => {
@@ -72,7 +84,7 @@ test('joins the lobby and renders presence and chat as text', async () => {
     socket.receive('PRESENCE_UPDATE', { onlinePlayers: [{ userId: 1, username: '<alice>' }] });
     assert.equal(elements.get('send').disabled, false);
     assert.equal(elements.get('players').children[0].textContent, '<alice>');
-    socket.receive('CHAT_MESSAGE', { username: '<alice>', message: '<b>hi</b>' });
+    socket.receive('CHAT_MESSAGE', { id: 1, username: '<alice>', message: '<b>hi</b>' });
     assert.equal(elements.get('chat').children[0].textContent, '<alice>: <b>hi</b>');
 
     const submit = () => elements.get('chat-form').onsubmit({ preventDefault() {} });
@@ -88,6 +100,37 @@ test('joins the lobby and renders presence and chat as text', async () => {
     stopLobby();
     assert.equal(socket.readyState, 3);
     assert.equal(elements.get('chat').children.length, 0);
+});
+
+test('loads challenge history, deduplicates live chat, and routes accept to the game view', async () => {
+    const entry = { id: 7, username: 'bob', message: '<b>Ready?</b>' };
+    const state = { onlinePlayers: [{ userId: 1, username: 'alice' }, { userId: 2, username: 'bob' }],
+        pendingChallenges: [{ challengeId: 4, challengerId: 2, challengerUsername: 'bob',
+            challengedId: 1, challengedUsername: 'alice' }], recentChat: [entry] };
+    const app = await setup(request => request.method === 'GET' ? state : { status: 'ACCEPTED', gameId: 24 });
+    app.startLobby();
+    app.sockets[0].open();
+    app.sockets[0].receive('PRESENCE_UPDATE', state);
+    app.sockets[0].receive('CHAT_MESSAGE', entry);
+    await new Promise(setImmediate);
+    assert.equal(app.elements.get('chat').children.length, 1);
+    assert.equal(app.elements.get('chat').children[0].textContent, 'bob: <b>Ready?</b>');
+    const accept = app.elements.get('challenges').children[0].children.find(child => child.textContent === 'Accept');
+    await accept.onclick();
+    assert.deepEqual(app.requests.at(-1), { path: '/api/lobby/challenges/4/respond', method: 'POST',
+        body: { action: 'ACCEPT' } });
+    assert.equal(app.elements.get('view-game').dataset.gameId, '24');
+    assert.equal(app.elements.get('view-game').hidden, false);
+    app.stopLobby();
+});
+
+test('routes the challenger on GAME_STARTED without a REST response', async () => {
+    const app = await setup();
+    app.startLobby();
+    app.sockets[0].open();
+    app.sockets[0].receive('GAME_STARTED', { gameId: 51 });
+    assert.equal(app.elements.get('view-game').dataset.gameId, '51');
+    app.stopLobby();
 });
 
 test('rejoins after a dropped connection and cancels retries on exit', async () => {

@@ -6,6 +6,9 @@ import com.dugoutsanddragons.exception.UnauthorizedException;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.AuthService;
 import com.dugoutsanddragons.service.ChatService;
+import com.dugoutsanddragons.service.LobbyService.ChallengeOpened;
+import com.dugoutsanddragons.service.LobbyService.ChallengeRejected;
+import com.dugoutsanddragons.service.LobbyService.MatchStarted;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,13 +17,17 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 @Component
 public class WsMessageRouter {
+    private static final Logger LOGGER = LoggerFactory.getLogger(WsMessageRouter.class);
     private final ObjectMapper mapper;
     private final ObjectReader frameReader;
     private final AuthService auth;
@@ -44,7 +51,7 @@ public class WsMessageRouter {
             }
             JsonNode payload = envelope.get("payload");
             switch (envelope.get("type").textValue()) {
-                case "JOIN_LOBBY" -> joinLobby(user, session);
+                case "JOIN_LOBBY" -> joinLobby(session);
                 case "CHAT_SEND" -> sendChat(user, session, payload);
                 default -> throw new IllegalArgumentException("Unsupported message type.");
             }
@@ -66,7 +73,8 @@ public class WsMessageRouter {
         }
     }
 
-    private synchronized void joinLobby(User user, WebSocketSession session) throws IOException {
+    private synchronized void joinLobby(WebSocketSession session) throws IOException {
+        User user = auth.resolve((String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN));
         if (user.activeGameId() != null) {
             disconnect(session);
             sendError(session, "ROOM_ACCESS_DENIED", "Players in an active game cannot join the lobby.");
@@ -77,6 +85,39 @@ public class WsMessageRouter {
             close(previous, CloseStatus.POLICY_VIOLATION);
         }
         broadcastPresence();
+    }
+
+    @TransactionalEventListener
+    public void onChallengeOpened(ChallengeOpened event) {
+        notifyPlayer(presence.connectedPlayer(event.recipient()), new WsEnvelope<>("CHALLENGE_RECEIVED", event.payload()));
+    }
+
+    @TransactionalEventListener
+    public void onChallengeRejected(ChallengeRejected event) {
+        notifyPlayer(presence.connectedPlayer(event.recipient()), new WsEnvelope<>("CHALLENGE_DECLINED", event.payload()));
+    }
+
+    @TransactionalEventListener
+    public synchronized void onMatchStarted(MatchStarted event) {
+        var home = presence.moveToGame(event.homeUserId(), event.payload().gameId());
+        var away = presence.moveToGame(event.awayUserId(), event.payload().gameId());
+        var envelope = new WsEnvelope<>("GAME_STARTED", event.payload());
+        notifyPlayer(home, envelope);
+        notifyPlayer(away, envelope);
+        try {
+            broadcastPresence();
+        } catch (JsonProcessingException failure) {
+            LOGGER.error("Could not encode a presence update.", failure);
+        }
+    }
+
+    private void notifyPlayer(PresenceRegistry.PlayerPresence recipient, WsEnvelope<?> envelope) {
+        if (recipient == null) return;
+        try {
+            broadcast(envelope, List.of(recipient));
+        } catch (JsonProcessingException failure) {
+            LOGGER.error("Could not encode WebSocket event {}.", envelope.type(), failure);
+        }
     }
 
     private void sendChat(User user, WebSocketSession session, JsonNode payload) throws IOException {
