@@ -1,4 +1,9 @@
 const errorBanner = document.querySelector('#error-banner');
+let viewChangeListener;
+
+export function onViewChange(listener) {
+    viewChangeListener = listener;
+}
 
 function showApiError(message) {
     if (!errorBanner) return;
@@ -22,6 +27,7 @@ export function showView(viewId) {
         document.querySelector('#view-game').dataset.gameId = '';
         document.querySelector('#password').value = '';
     }
+    viewChangeListener?.(viewId);
 }
 
 export async function apiRequest(method, path, body) {

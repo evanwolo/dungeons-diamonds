@@ -39,6 +39,8 @@ This document is the exact wire contract between the Spring Boot backend and the
 
 Authenticated with the `DD_SESSION` cookie during the HTTP upgrade. Frames are UTF-8 JSON objects shaped as `{ "type": "...", "payload": { ... } }`.
 
+Each `onlinePlayers` entry is `{ "userId", "username" }`. Lobby chat requires a nonblank message of at most 500 characters; lobby messages have no associated game and broadcast with `"gameId": null`. Use `WS_ERROR` with `VALIDATION_ERROR` for malformed or unsupported frames and invalid chat text, and `ROOM_ACCESS_DENIED` for denied room access.
+
 ### Client → Server
 
 | `type` | `payload` | Server Action |

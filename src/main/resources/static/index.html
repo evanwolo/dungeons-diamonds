@@ -43,7 +43,16 @@
 
     <section id="view-lobby" class="view" aria-labelledby="lobby-heading" hidden>
         <h2 id="lobby-heading">Lobby</h2>
-        <p>Find an opponent, tune your loadout, and join a game.</p>
+        <p id="lobby-status" role="status"></p>
+        <h3>Online players</h3>
+        <ul id="lobby-players"></ul>
+        <h3>Chat</h3>
+        <ul id="lobby-chat" role="log" aria-label="Lobby chat"></ul>
+        <form id="lobby-chat-form">
+            <label for="lobby-message">Message</label>
+            <input id="lobby-message" required disabled>
+            <button id="lobby-send" type="submit" disabled>Send</button>
+        </form>
     </section>
 
     <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
@@ -52,7 +61,10 @@
     </section>
 </main>
 <script type="module">
+    import { onViewChange } from '/js/api.js';
     import { initializeAuth } from '/js/auth.js';
+    import { startLobby, stopLobby } from '/js/lobby.js';
+    onViewChange(view => view === 'view-lobby' ? startLobby() : stopLobby());
     initializeAuth();
 </script>
 </body>
