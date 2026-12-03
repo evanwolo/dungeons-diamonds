@@ -1,6 +1,11 @@
 package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.dto.ApiError;
+import com.dugoutsanddragons.exception.GameAccessException;
+import com.dugoutsanddragons.exception.GameFinishedException;
+import com.dugoutsanddragons.exception.IllegalCardUsageException;
+import com.dugoutsanddragons.exception.InvalidPhaseActionException;
+import com.dugoutsanddragons.exception.NotYourTurnException;
 import com.dugoutsanddragons.exception.InvalidCredentialsException;
 import com.dugoutsanddragons.exception.InvalidLoadoutException;
 import com.dugoutsanddragons.exception.LobbyException;
@@ -18,6 +23,28 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(GameAccessException.class)
+    public ResponseEntity<ApiError> handleGameAccess(GameAccessException exception) {
+        var status = exception.reason() == GameAccessException.Reason.NOT_FOUND
+                ? HttpStatus.NOT_FOUND : HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status).body(new ApiError(exception.reason().name(), exception.getMessage()));
+    }
+
+    @ExceptionHandler(NotYourTurnException.class)
+    public ResponseEntity<ApiError> handleNotYourTurn(NotYourTurnException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError("NOT_YOUR_TURN", exception.getMessage()));
+    }
+
+    @ExceptionHandler({GameFinishedException.class, InvalidPhaseActionException.class, IllegalCardUsageException.class})
+    public ResponseEntity<ApiError> handleInvalidGameAction(RuntimeException exception) {
+        String code = switch (exception) {
+            case GameFinishedException ignored -> "GAME_FINISHED";
+            case InvalidPhaseActionException ignored -> "INVALID_PHASE_ACTION";
+            default -> "ILLEGAL_CARD_USAGE";
+        };
+        return ResponseEntity.badRequest().body(new ApiError(code, exception.getMessage()));
+    }
 
     @ExceptionHandler(LobbyException.class)
     public ResponseEntity<ApiError> handleLobbyError(LobbyException exception) {

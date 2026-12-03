@@ -14,8 +14,16 @@ public class PresenceRegistry implements LobbyPresence {
     private final ConcurrentHashMap<Long, PlayerPresence> connected = new ConcurrentHashMap<>();
 
     public WebSocketSession joinLobby(User user, WebSocketSession session) {
+        return join(user, session, null);
+    }
+
+    public WebSocketSession joinGame(User user, WebSocketSession session, long gameId) {
+        return join(user, session, gameId);
+    }
+
+    private WebSocketSession join(User user, WebSocketSession session, Long gameId) {
         var previous = connected.put(user.id(),
-                new PlayerPresence(new OnlinePlayer(user.id(), user.username()), session, null));
+                new PlayerPresence(new OnlinePlayer(user.id(), user.username()), session, gameId));
         return previous == null || previous.session() == session ? null : previous.session();
     }
 
@@ -54,6 +62,11 @@ public class PresenceRegistry implements LobbyPresence {
     public PlayerPresence moveToGame(long userId, long gameId) {
         return connected.computeIfPresent(userId,
                 (ignored, current) -> new PlayerPresence(current.player(), current.session(), gameId));
+    }
+
+    public List<PlayerPresence> gameMembers(long gameId) {
+        return connected.values().stream().filter(entry -> entry.gameId() != null
+                && entry.gameId() == gameId && entry.session().isOpen()).toList();
     }
 
     public record PlayerPresence(OnlinePlayer player, WebSocketSession session, Long gameId) {

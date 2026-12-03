@@ -41,10 +41,36 @@ This document is the exact wire contract between the Spring Boot backend and the
 
 ## 5. Gameplay Endpoints
 
-- `GET /api/games/{gameId}/state` (protected, participant only): returns the authoritative, viewer-tailored state including turn, count, bases, stadium, active cards, legal plays, scouting hint, latest/recent events, and rewards. During `AWAITING_SWING`, the batting player never receives `pending_pitch_json` or pitcher arsenal selection details.
+- `GET /api/games/{gameId}/state` (protected, participant only): returns the authoritative, viewer-specific state. Returns `404 NOT_FOUND` if the game does not exist and `403 FORBIDDEN` if the authenticated user is neither participant.
 - `POST /api/games/{gameId}/move` (protected, participant only): pitch payload is `{ "actionType": "PITCH", "pitchCardId", "playCardId" }`; swing payload is `{ "actionType": "BATTER_ACTION", "playCardId" }`; returns `{ "accepted": true, "turnNumber", "gameStatus" }`; errors include `NOT_YOUR_TURN`, `INVALID_PHASE_ACTION`, `ILLEGAL_CARD_USAGE`, and `GAME_FINISHED`.
 - `POST /api/games/{gameId}/concede` (protected, participant only): returns `{ "gameId", "status": "CONCEDED", "winnerUserId" }`.
 - `GET /api/games/{gameId}/chat` (protected, participant only): returns persisted game chat messages.
+
+### Viewer-Specific State
+
+- HUD fields: `gameId`, `status`, `winnerUserId`, `homeUserId`, `awayUserId`, `totalInnings`, `turnNumber`, `inning`, `half`, `currentTurnUserId`, `turnPhase`, `outs`, `balls`, `strikes`, `homeScore`, `awayScore`, `bases`, `stadium`, `activeBatter`, `activePitcher`, and `pitcherStamina`. `winnerUserId` is null while active; `turnPhase` is null when the match has ended.
+- `bases` is `{ first, second, third }` with nullable runner card IDs. `stadium` is the stadium Card DTO. The active batter and pitcher each use `{ card, effectiveStats }`, with `effectiveStats: { str, dex, con, intStat, wis, cha }`; `pitcherStamina` is `{ current, max }`.
+
+- `viewerSide` is `HOME` or `AWAY`. `isViewerTurn` is true only when `status == ACTIVE` and `currentTurnUserId` is the viewer.
+- Never expose `pending_pitch_json` or the pending pitch itself to either participant.
+- `pitcherArsenal` is the active pitcher's slotted pitches, each `{ id, name, rarity, traitCode, payload }`, for the defending viewer (home in the top half, away in the bottom). For the batting viewer, it is `[]`.
+- `basicPlays` contains the three Basic Play cards for the viewer's role in the current half: defense for the pitching viewer, offense for the batting viewer.
+- `tacticalHand` contains only the viewer's own 0–3 tactical cards in the `HAND` zone. Never expose the opponent's hand or deck.
+- `scoutingHint` is the Stage 2 passive hint for the batting viewer during `ACTIVE / AWAITING_SWING`, or `null` if perception failed. It is `null` in all other cases.
+- `latestEvent` is the most recent resolved pitch, with `{ turnNumber, inning, half, outcomeCode, outcomeText, diceLog, telemetry }`, or `null` before any resolution.
+- `recentEvents` contains up to 15 resolved events, newest first, each `{ turnNumber, inning, half, outcomeCode, outcomeText }`.
+- `postMatchRewards` contains only the viewer's reward Card DTOs for this game, loaded via `reward_game_id = gameId AND user_id = viewerUserId`. It is `[]` while active or if the viewer received no rewards.
+
+### Post-Match Rewards
+
+Award rewards once, in the same transaction that locks `game_state` with `SELECT ... FOR UPDATE` and transitions an `ACTIVE` game to `FINISHED` or `CONCEDED`. Normal finishes always qualify. A concession qualifies only at inning 2 or later; inning-1 concessions grant neither player any cards.
+
+| Recipient | Cards | Common | Uncommon | Rare | Epic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Winner | 3 | 40% | 30% | 20% | 10% |
+| Runner-up | 1 | 55% | 25% | 13% | 7% |
+
+Each card independently draws a uniform card type across all six types, and uses `CardGenerator` with a secure random seed persisted in `cards.generation_seed`. Store the card with `origin = 'PROCEDURAL'` and the associated ownership row with `source = 'MATCH_REWARD'` and `reward_game_id = gameId`.
 
 ## 6. WebSocket Protocol (`/ws`)
 

@@ -43,17 +43,6 @@ CREATE TABLE IF NOT EXISTS cards (
     INDEX idx_cards_origin_set (origin, set_code)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS user_cards (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id BIGINT NOT NULL,
-    card_id BIGINT NOT NULL,
-    source ENUM('BASIC_GRANT', 'STARTER', 'MATCH_REWARD') NOT NULL,
-    acquired_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_user_cards_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT fk_user_cards_card FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE,
-    INDEX idx_user_cards_user (user_id)
-) ENGINE=InnoDB;
-
 CREATE TABLE IF NOT EXISTS user_loadout_slots (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -97,6 +86,20 @@ CREATE TABLE IF NOT EXISTS games (
     CONSTRAINT fk_games_winner FOREIGN KEY (winner_user_id) REFERENCES users(id),
     INDEX idx_games_status_home (status, home_user_id),
     INDEX idx_games_status_away (status, away_user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS user_cards (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    card_id BIGINT NOT NULL,
+    source ENUM('BASIC_GRANT', 'STARTER', 'MATCH_REWARD') NOT NULL,
+    reward_game_id BIGINT NULL,
+    acquired_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_user_cards_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_cards_card FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_cards_reward_game FOREIGN KEY (reward_game_id) REFERENCES games(id) ON DELETE SET NULL,
+    INDEX idx_user_cards_reward_game (reward_game_id, user_id),
+    INDEX idx_user_cards_user (user_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS game_state (

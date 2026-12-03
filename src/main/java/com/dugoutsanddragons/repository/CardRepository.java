@@ -69,6 +69,28 @@ public class CardRepository {
         jdbc.update("INSERT INTO user_cards (user_id, card_id, source) VALUES (?, ?, ?)", userId, cardId, source.name());
     }
 
+    public void grantReward(long userId, long cardId, long gameId) {
+        jdbc.update("INSERT INTO user_cards (user_id, card_id, source, reward_game_id) VALUES (?, ?, ?, ?)",
+                userId, cardId, Source.MATCH_REWARD.name(), gameId);
+    }
+
+    public List<Card> findRewards(long gameId, long userId) {
+        return jdbc.query("""
+                SELECT c.* FROM user_cards u JOIN cards c ON c.id = u.card_id
+                WHERE u.reward_game_id = ? AND u.user_id = ? AND u.source = ? ORDER BY u.id
+                """, this::map, gameId, userId, Source.MATCH_REWARD.name());
+    }
+
+    public List<Card> findMatchCards(long gameId) {
+        return jdbc.query("""
+                SELECT c.* FROM cards c WHERE c.id IN (
+                    SELECT stadium_card_id FROM games WHERE id = ?
+                    UNION SELECT card_id FROM game_rosters WHERE game_id = ?
+                    UNION SELECT card_id FROM game_tactical_cards WHERE game_id = ?
+                )
+                """, this::map, gameId, gameId, gameId);
+    }
+
     private Card map(ResultSet row, int rowNumber) throws SQLException {
         CardType type = CardType.valueOf(row.getString("card_type"));
         String trait = row.getString("trait_code");

@@ -2,10 +2,14 @@ package com.dugoutsanddragons.websocket;
 
 import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.dto.WsEnvelope;
+import com.dugoutsanddragons.exception.GameAccessException;
 import com.dugoutsanddragons.exception.UnauthorizedException;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.AuthService;
 import com.dugoutsanddragons.service.ChatService;
+import com.dugoutsanddragons.service.GameService;
+import com.dugoutsanddragons.service.GameService.GameEnded;
+import com.dugoutsanddragons.service.GameService.MoveCommitted;
 import com.dugoutsanddragons.service.LobbyService.ChallengeOpened;
 import com.dugoutsanddragons.service.LobbyService.ChallengeRejected;
 import com.dugoutsanddragons.service.LobbyService.MatchStarted;
@@ -32,14 +36,17 @@ public class WsMessageRouter {
     private final ObjectReader frameReader;
     private final AuthService auth;
     private final ChatService chat;
+    private final GameService games;
     private final PresenceRegistry presence;
 
-    public WsMessageRouter(ObjectMapper mapper, AuthService auth, ChatService chat, PresenceRegistry presence) {
+    public WsMessageRouter(ObjectMapper mapper, AuthService auth, ChatService chat, PresenceRegistry presence,
+                           GameService games) {
         this.mapper = mapper;
         this.frameReader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         this.auth = auth;
         this.chat = chat;
         this.presence = presence;
+        this.games = games;
     }
 
     public void route(WebSocketSession session, String frame) throws IOException {
@@ -52,6 +59,7 @@ public class WsMessageRouter {
             JsonNode payload = envelope.get("payload");
             switch (envelope.get("type").textValue()) {
                 case "JOIN_LOBBY" -> joinLobby(session);
+                case "JOIN_GAME" -> joinGame(user, session, payload);
                 case "CHAT_SEND" -> sendChat(user, session, payload);
                 default -> throw new IllegalArgumentException("Unsupported message type.");
             }
@@ -59,6 +67,8 @@ public class WsMessageRouter {
             session.close(CloseStatus.POLICY_VIOLATION);
         } catch (ChatService.LobbyAccessDeniedException denied) {
             sendError(session, "ROOM_ACCESS_DENIED", denied.getMessage());
+        } catch (GameAccessException denied) {
+            sendError(session, "ROOM_ACCESS_DENIED", "Only participants can join a game room.");
         } catch (JsonProcessingException malformed) {
             sendError(session, "VALIDATION_ERROR", "Invalid JSON frame.");
         } catch (IllegalArgumentException invalid) {
@@ -85,6 +95,36 @@ public class WsMessageRouter {
             close(previous, CloseStatus.POLICY_VIOLATION);
         }
         broadcastPresence();
+    }
+
+    private synchronized void joinGame(User user, WebSocketSession session, JsonNode payload) throws IOException {
+        JsonNode gameId = payload.path("gameId");
+        if (!gameId.isIntegralNumber() || !gameId.canConvertToLong() || gameId.longValue() <= 0) {
+            throw new IllegalArgumentException("A valid game ID is required.");
+        }
+        games.requireParticipant(gameId.longValue(), user.id());
+        boolean wasInLobby = presence.containsPlayer(user.id());
+        WebSocketSession previous = presence.joinGame(user, session, gameId.longValue());
+        if (previous != null) close(previous, CloseStatus.POLICY_VIOLATION);
+        if (wasInLobby) broadcastPresence();
+    }
+
+    @TransactionalEventListener
+    public void onMoveCommitted(MoveCommitted event) {
+        broadcastGame(event.payload().gameId(), new WsEnvelope<>("GAME_STATE_UPDATED", event.payload()));
+    }
+
+    @TransactionalEventListener
+    public void onGameEnded(GameEnded event) {
+        broadcastGame(event.payload().gameId(), new WsEnvelope<>("GAME_OVER", event.payload()));
+    }
+
+    private void broadcastGame(long gameId, WsEnvelope<?> envelope) {
+        try {
+            broadcast(envelope, presence.gameMembers(gameId));
+        } catch (JsonProcessingException failure) {
+            LOGGER.error("Could not encode WebSocket event {}.", envelope.type(), failure);
+        }
     }
 
     @TransactionalEventListener
