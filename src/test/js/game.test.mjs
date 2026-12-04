@@ -25,10 +25,7 @@ function element() {
     return {
         children: [], value: '', textContent: '',
         replaceChildren(...children) { this.children = children; this.value = ''; },
-        append(child) {
-            if (this.children.length === 0 && child.value) this.value = child.value;
-            this.children.push(child);
-        }
+        append(...children) { this.children.push(...children); }
     };
 }
 
@@ -48,6 +45,14 @@ async function setup(handler) {
             createElement: element
         }
     });
+    const move = context.document.querySelector('#game-move');
+    move.elements = {};
+    for (const name of ['pitch', 'play']) {
+        Object.defineProperty(move.elements, name, { get() {
+            return elements.get('#game-' + name)?.children.map(face => face.children[0]).find(input => input.checked);
+        } });
+    }
+
     function module(exports) {
         return new SyntheticModule(Object.keys(exports), function bind() {
             for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
@@ -79,9 +84,17 @@ test('hydrates the game, joins the game room, and limits moves to compatible car
     assert.deepEqual(app.frames, [{ type: 'JOIN_GAME', gameId: 9 }]);
     assert.equal(app.ui('score').textContent, 'Away 0 · Home 1 — Top of inning 2');
     assert.equal(app.ui('events').children[0].textContent, '<b>Single</b>');
-    assert.equal(app.ui('batter').textContent.includes('<b>Player</b>'), true);
-    assert.deepEqual(app.ui('play').children.map(option => option.value), ['1', '3']);
-    assert.equal(app.ui('pitch').required, true);
+    assert.equal(app.ui('batter').children[1].textContent, '<b>Player</b>');
+    assert.deepEqual(app.ui('play').children.map(face => face.children[0].value), ['1', '3']);
+    assert.equal(app.ui('move').elements.pitch.required, true);
+    const [basic, tactical] = app.ui('play').children;
+    basic.children[0].checked = false;
+    tactical.children[0].checked = true;
+    app.ui('refresh').onclick();
+    await tick();
+    assert.equal(app.ui('move').elements.play.value, '3');
+    await app.ui('move').onsubmit({ preventDefault() {} });
+    assert.equal(app.calls.find(call => call.method === 'POST').body.playCardId, 3);
     app.stopGame();
     assert.equal(app.closed(), true);
 });
@@ -110,8 +123,8 @@ test('blocks duplicate submissions, then applies the next turn from a sync ping'
     state = snapshot(3, false);
     app.emit('GAME_STATE_UPDATED', { gameId: 9, turnNumber: 3 });
     await tick();
-    assert.equal(app.ui('pitch').required, false);
-    assert.deepEqual(app.ui('play').children.map(option => option.value), ['1', '2']);
+    assert.equal(app.ui('pitch').children.length, 0);
+    assert.deepEqual(app.ui('play').children.map(face => face.children[0].value), ['1', '2']);
     const swing = app.ui('move').onsubmit(event);
     assert.deepEqual(app.calls.at(-1).body, { actionType: 'BATTER_ACTION', playCardId: 1 });
     finishMove({ accepted: true });

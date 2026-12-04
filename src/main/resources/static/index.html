@@ -8,12 +8,6 @@
 </head>
 <body>
 <main class="app-shell">
-    <header class="site-header">
-        <p class="eyebrow">Dugouts &amp; Dragons</p>
-        <h1>Card-powered baseball strategy.</h1>
-        <p class="lede">Build a lineup, read the pitch, and play the next inning.</p>
-    </header>
-
     <div id="session-bar" class="session-bar" hidden>
         <p>Signed in as <strong id="current-user"></strong></p>
         <button id="logout" type="button" class="secondary">Sign out</button>
@@ -75,19 +69,23 @@
         <p id="game-status" role="status"></p>
         <button id="game-refresh" type="button">Refresh game</button>
         <p id="game-score"></p>
-        <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
-        <p id="game-batter"></p>
-        <p id="game-pitcher"></p>
+        <div class="matchup">
+            <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
+            <article id="game-batter" class="player-card"></article>
+            <article id="game-pitcher" class="player-card"></article>
+        </div>
         <p id="game-hint" hidden></p>
         <form id="game-move" hidden>
             <fieldset id="game-move-fields">
                 <legend>Your move</legend>
-                <div id="game-pitch-field">
-                    <label for="game-pitch">Pitch</label>
-                    <select id="game-pitch" required></select>
-                </div>
-                <label for="game-play">Play</label>
-                <select id="game-play" required></select>
+                <fieldset id="game-pitch-field">
+                    <legend>Choose a pitch</legend>
+                    <div id="game-pitch" class="card-hand"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>Choose a play</legend>
+                    <div id="game-play" class="card-hand"></div>
+                </fieldset>
                 <button type="submit">Submit move</button>
             </fieldset>
         </form>

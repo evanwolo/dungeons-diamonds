@@ -9,18 +9,47 @@ export function stopGame() {
     currentGame = undefined;
 }
 
-function addOption(select, card, label) {
-    const option = document.createElement('option');
-    option.value = String(card.id);
-    option.textContent = label;
-    select.append(option);
+function cardText(tag, value, className) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    return node;
 }
 
-function activeCard(label, player) {
-    const stats = player.effectiveStats;
-    return label + ': ' + player.card.name + ' (' + player.card.rarity + ') — STR ' + stats.str
-        + ', DEX ' + stats.dex + ', CON ' + stats.con + ', INT ' + stats.intStat
-        + ', WIS ' + stats.wis + ', CHA ' + stats.cha;
+function renderPlayer(container, role, player, stamina) {
+    const stats = document.createElement('dl');
+    for (const [label, key] of [['STR', 'str'], ['DEX', 'dex'], ['CON', 'con'],
+        ['INT', 'intStat'], ['WIS', 'wis'], ['CHA', 'cha']]) {
+        const stat = document.createElement('div');
+        stat.append(cardText('dt', label), cardText('dd', player.effectiveStats[key]));
+        stats.append(stat);
+    }
+    container.replaceChildren(cardText('span', role, 'card-type'), cardText('h3', player.card.name),
+        cardText('span', player.card.rarity, 'card-rarity'), stats);
+    if (stamina) container.append(cardText('small', 'Stamina ' + stamina.current + '/' + stamina.max));
+}
+
+function renderHand(hand, name, cards, previous) {
+    const selected = cards.some(card => String(card.id) === previous) ? previous : String(cards[0]?.id);
+    hand.replaceChildren(...cards.map(card => {
+        const face = document.createElement('label');
+        face.className = 'action-card';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = String(card.id);
+        input.required = true;
+        input.checked = input.value === selected;
+        const payload = card.payload ?? {};
+        const isPitch = name === 'pitch';
+        face.append(input, cardText('span', isPitch ? 'Pitch' : payload.tier + ' play', 'card-type'),
+            cardText('strong', card.name));
+        if (isPitch && payload.baseVeloMph != null) {
+            face.append(cardText('small', payload.baseVeloMph + ' mph'));
+        }
+        if (card.rarity) face.append(cardText('span', card.rarity, 'card-rarity'));
+        return face;
+    }));
 }
 
 function statsText(event) {
@@ -70,9 +99,8 @@ export function startGame(id) {
             : ownTurn ? (pitching ? 'Your turn to pitch.' : 'Your turn to bat.') : 'Opponent’s turn.';
         ui.score.textContent = 'Away ' + view.awayScore + ' · Home ' + view.homeScore + ' — '
             + (view.half === 'TOP' ? 'Top' : 'Bottom') + ' of inning ' + view.inning;
-        ui.batter.textContent = activeCard('Batter', view.activeBatter);
-        ui.pitcher.textContent = activeCard('Pitcher', view.activePitcher)
-            + ' · Stamina ' + view.pitcherStamina.current + '/' + view.pitcherStamina.max;
+        renderPlayer(ui.batter, 'Batter', view.activeBatter);
+        renderPlayer(ui.pitcher, 'Pitcher', view.activePitcher, view.pitcherStamina);
         ui.hint.hidden = view.scoutingHint == null;
         ui.hint.textContent = view.scoutingHint ?? '';
         ui.telemetry.textContent = statsText(view.latestEvent);
@@ -85,24 +113,10 @@ export function startGame(id) {
         renderField(field, view);
         ui.move.hidden = !ownTurn;
         ui['pitch-field'].hidden = !pitching;
-        ui.pitch.required = pitching;
-        const previousPitch = ui.pitch.value;
-        const previousPlay = ui.play.value;
-        ui.pitch.replaceChildren();
-        ui.play.replaceChildren();
-        if (ownTurn) {
-            const side = pitching ? 'DEFENSE' : 'OFFENSE';
-            const plays = [...view.basicPlays, ...view.tacticalHand.filter(card => card.payload.side === side)];
-            if (pitching) {
-                for (const card of view.pitcherArsenal) addOption(ui.pitch, card, card.name);
-                if (view.pitcherArsenal.some(card => String(card.id) === previousPitch)) ui.pitch.value = previousPitch;
-            }
-            for (const card of plays) {
-                const name = card.payload.tier === 'TACTICAL' ? card.name + ' (tactical)' : card.name;
-                addOption(ui.play, card, name);
-            }
-            if (plays.some(card => String(card.id) === previousPlay)) ui.play.value = previousPlay;
-        }
+        const side = pitching ? 'DEFENSE' : 'OFFENSE';
+        const plays = ownTurn ? [...view.basicPlays, ...view.tacticalHand.filter(card => card.payload.side === side)] : [];
+        renderHand(ui.pitch, 'pitch', ownTurn && pitching ? view.pitcherArsenal : [], ui.move.elements.pitch?.value);
+        renderHand(ui.play, 'play', plays, ui.move.elements.play?.value);
     }
 
     function refresh() {
@@ -142,8 +156,8 @@ export function startGame(id) {
         event.preventDefault();
         if (!active || submitting || !synchronized || !state?.isViewerTurn || state.status !== 'ACTIVE') return;
         const pitching = state.turnPhase === 'AWAITING_PITCH';
-        const playCardId = Number(ui.play.value);
-        const pitchCardId = Number(ui.pitch.value);
+        const playCardId = Number(ui.move.elements.play?.value);
+        const pitchCardId = Number(ui.move.elements.pitch?.value);
         if (!playCardId || (pitching && !pitchCardId)) return;
         const move = pitching ? { actionType: 'PITCH', pitchCardId, playCardId } : { actionType: 'BATTER_ACTION', playCardId };
         submitting = true;
