@@ -85,6 +85,16 @@ button.secondary { background: transparent; color: #d8e9ce; border: 1px solid #6
 
 .session-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .session-bar p { margin: 0; overflow-wrap: anywhere; }
+#game-chat, #game-events, #game-result { overflow-wrap: anywhere; }
+#game-result { max-width: min(30rem, calc(100% - 2rem)); }
+#view-game button:focus-visible { outline-offset: 3px; }
+@media (max-width: 36rem) {
+    .app-shell { padding: 1rem 0; }
+    .player-card { width: calc(50% - .375rem); min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .field-motion { display: none; }
+}
 #view-auth { max-width: 32rem; }
 fieldset { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 label { font-weight: 600; }

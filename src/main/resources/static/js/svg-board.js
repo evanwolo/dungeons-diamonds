@@ -40,7 +40,75 @@ function path(points, close = false) {
     return commands.join(' ') + (close ? ' Z' : '');
 }
 
-export function renderField(svg, { stadium, bases, balls, strikes, outs }) {
+const DIAMOND = [[0, 0], [BASE, -BASE], [0, -2 * BASE], [-BASE, -BASE], [0, 0]];
+const BASE_KEYS = ['first', 'second', 'third'];
+
+export function runnerRoutes(previous, current) {
+    if (previous.half !== current.half || previous.inning !== current.inning) return [];
+    const starts = [previous.activeBatter.card.id, ...BASE_KEYS.map(key => previous.bases[key])];
+    const ends = BASE_KEYS.map(key => current.bases[key]);
+    const runs = current.awayScore + current.homeScore - previous.awayScore - previous.homeScore;
+    const missing = starts.filter((id, i) => id != null && !ends.includes(id)
+        && (i > 0 || current.latestEvent.outcomeCode === 'HOME_RUN'));
+    const routes = [];
+    starts.forEach((id, start) => {
+        if (id == null) return;
+        const scored = runs > 0 && missing.length === runs && missing.includes(id);
+        const end = scored ? 4 : ends.indexOf(id) + 1;
+        if (end > start) routes.push(DIAMOND.slice(start, end + 1));
+    });
+    return routes;
+}
+
+function animatePlay(svg, previous, view) {
+    const win = svg.ownerDocument.defaultView;
+    if (!win || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = svgElement(svg.ownerDocument, 'g', { class: 'field-motion', 'aria-hidden': 'true' });
+    const marker = (radius, fill) => svgElement(svg.ownerDocument, 'circle', { r: radius, fill });
+    const ball = marker(4, 'white');
+    const routes = runnerRoutes(previous, view);
+    const runners = routes.map(() => marker(5, '#a8d26d'));
+    const flight = view.latestEvent.telemetry;
+    const pitchMs = 240;
+    const flightMs = flight ? Math.max(180, Math.min(1500, flight.hangTimeSec * 450)) : 0;
+    const runMs = routes.length ? 850 : 0;
+    layer.append(ball, ...runners);
+    svg.append(layer);
+    const start = win.performance.now();
+    function place(node, x, y) {
+        node.setAttribute('cx', x);
+        node.setAttribute('cy', y);
+    }
+    function frame(now) {
+        if (!svg.contains(layer)) return;
+        const elapsed = Math.max(0, now - start);
+        const afterPitch = elapsed - pitchMs;
+        if (elapsed >= pitchMs + Math.max(flightMs, runMs)) {
+            layer.remove();
+            return;
+        }
+        if (afterPitch < 0) {
+            place(ball, 0, -60.5 * (1 - elapsed / pitchMs));
+        } else if (flight && afterPitch < flightMs) {
+            const t = afterPitch / flightMs;
+            place(ball, t * flight.landingXFt, -t * flight.landingYFt - 4 * t * (1 - t) * flight.apexHeightFt * 0.35);
+        } else {
+            ball.setAttribute('visibility', 'hidden');
+        }
+        routes.forEach((route, i) => {
+            const t = Math.min(1, Math.max(0, afterPitch / runMs)) * (route.length - 1);
+            const leg = Math.min(route.length - 2, Math.floor(t));
+            const [x, y] = route[leg];
+            const [nextX, nextY] = route[leg + 1];
+            place(runners[i], x + (nextX - x) * (t - leg), y + (nextY - y) * (t - leg));
+        });
+        win.requestAnimationFrame(frame);
+    }
+    frame(start);
+}
+
+export function renderField(svg, view, previous = null) {
+    const { stadium, bases, balls, strikes, outs } = view;
     const document = svg.ownerDocument;
     const element = (name, attributes, content) => svgElement(document, name, attributes, content);
     const { fence, track } = fieldGeometry(stadium.payload);
@@ -77,4 +145,5 @@ export function renderField(svg, { stadium, bases, balls, strikes, outs }) {
         element('path', { ...outline, d: path(diamond, true) }),
         ...basesAndRunners, counts
     );
+    if (previous) animatePlay(svg, previous, view);
 }

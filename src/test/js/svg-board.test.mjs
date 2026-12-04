@@ -24,6 +24,16 @@ test('fence and warning track pass through the five polar control angles', () =>
     assert.deepEqual(fence[4], fieldPoint(-35, 310 + 50 * (4 / 9)));
 });
 
+test('moves runners around the bases, credits only observed runs, and skips half changes', () => {
+    const previous = { half: 'TOP', inning: 1, awayScore: 0, homeScore: 0, activeBatter: { card: { id: 10 } },
+        bases: { first: 11, third: 12 } };
+    const view = { ...previous, awayScore: 1, bases: { second: 10, third: 11 }, latestEvent: { outcomeCode: 'DOUBLE' } };
+    const routes = module.namespace.runnerRoutes(previous, view);
+    assert.deepEqual(routes.map(route => route.length), [3, 3, 2]);
+    assert.deepEqual(routes[2].at(-1), [0, 0]);
+    assert.deepEqual(module.namespace.runnerRoutes(previous, { ...view, half: 'BOTTOM' }), []);
+});
+
 test('renders outlines, occupied bases, and accessible count without markup injection', () => {
     const doc = { createElementNS(namespace, tag) {
         assert.equal(namespace, 'http://www.w3.org/2000/svg');

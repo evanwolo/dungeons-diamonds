@@ -71,7 +71,7 @@ async function setup(handler, history = async () => []) {
         send(type, payload) { frames.push({ type, gameId: payload.gameId }); },
         close() { closed = true; }
     }) });
-    const board = module({ renderField(_, state) { rendered.push(state); } });
+    const board = module({ renderField(_, state, previous) { rendered.push({ state, previous }); } });
     const game = new SourceTextModule(source, { context });
     await game.link(specifier => ({ './api.js': api, './ws.js': wire, './svg-board.js': board })[specifier]);
     await game.evaluate();
@@ -165,6 +165,27 @@ test('concedes, displays the authoritative result and returns to lobby', async (
     assert.equal(app.ui('rewards').children[0].textContent, 'No cards awarded.');
     app.ui('return').onclick();
     assert.deepEqual(app.views, ['view-lobby']);
+    app.stopGame();
+});
+
+test('animates only a newly observed resolution, never hydration, repeated refresh or a missed turn', async () => {
+    let view = snapshot(3, false);
+    const app = await setup(async () => view);
+    app.startGame(9);
+    await tick();
+    assert.equal(app.rendered[0].previous, null);
+    const before = view;
+    view = { ...snapshot(4), latestEvent: { turnNumber: 3 } };
+    app.emit('GAME_STATE_UPDATED', { gameId: 9, turnNumber: 4 });
+    await tick();
+    assert.equal(app.rendered.at(-1).previous, before);
+    app.ui('refresh').onclick();
+    await tick();
+    assert.equal(app.rendered.length, 2);
+    view = { ...snapshot(8), latestEvent: { turnNumber: 7 } };
+    app.ui('refresh').onclick();
+    await tick();
+    assert.equal(app.rendered.at(-1).previous, null);
     app.stopGame();
 });
 

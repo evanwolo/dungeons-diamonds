@@ -123,7 +123,11 @@ export function startGame(id) {
                 : [cardText('li', 'No cards awarded.')]));
             if (!ui.result.open) ui.result.showModal();
         }
-        renderField(field, view);
+        if (!state || state.turnNumber !== view.turnNumber || state.status !== view.status) {
+            const previous = view.latestEvent?.turnNumber === state?.turnNumber
+                && view.turnNumber === state?.turnNumber + 1 ? state : null;
+            renderField(field, view, previous);
+        }
         ui.move.hidden = !ownTurn;
         ui['pitch-field'].hidden = !pitching;
         const side = pitching ? 'DEFENSE' : 'OFFENSE';
@@ -144,8 +148,8 @@ export function startGame(id) {
                         const view = await apiRequest('GET', endpoint + '/state');
                         if (!active) return;
                         if (!fetchPending) {
-                            state = view;
                             render(view);
+                            state = view;
                             synchronized = true;
                         }
                     } catch (error) {
