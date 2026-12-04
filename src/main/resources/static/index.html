@@ -92,6 +92,21 @@
         <h3>Recent plays</h3>
         <p id="game-telemetry" hidden></p>
         <ul id="game-events"></ul>
+        <h3>Game chat</h3>
+        <ul id="game-chat" role="log" aria-label="Game chat"></ul>
+        <form id="game-chat-form">
+            <label for="game-message">Message</label>
+            <input id="game-message" required disabled>
+            <button type="submit" id="game-send" disabled>Send</button>
+        </form>
+        <button type="button" id="game-concede" hidden>Concede game</button>
+        <dialog id="game-result" aria-labelledby="game-result-title">
+            <h3 id="game-result-title"></h3>
+            <p id="game-final-score"></p>
+            <h4>Match rewards</h4>
+            <ul id="game-rewards"></ul>
+            <button type="button" id="game-return">Return to lobby</button>
+        </dialog>
     </section>
 </main>
 <script type="module">

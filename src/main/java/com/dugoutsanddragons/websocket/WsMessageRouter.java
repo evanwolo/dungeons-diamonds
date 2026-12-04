@@ -160,7 +160,19 @@ public class WsMessageRouter {
         }
     }
 
-    private void sendChat(User user, WebSocketSession session, JsonNode payload) throws IOException {
+    private synchronized void sendChat(User user, WebSocketSession session, JsonNode payload) throws IOException {
+        if ("GAME".equals(payload.path("roomType").textValue())) {
+            JsonNode id = payload.path("gameId");
+            var member = presence.connectedPlayer(user.id());
+            if (!id.isIntegralNumber() || !id.canConvertToLong() || member == null || member.session() != session
+                    || !Long.valueOf(id.longValue()).equals(member.gameId())) {
+                sendError(session, "ROOM_ACCESS_DENIED", "Join this game before sending game chat.");
+                return;
+            }
+            var message = chat.sendGameMessage(id.longValue(), user, payload.path("message").textValue());
+            broadcastGame(id.longValue(), new WsEnvelope<>("CHAT_MESSAGE", message));
+            return;
+        }
         if (!"LOBBY".equals(payload.path("roomType").textValue())
                 || payload.hasNonNull("gameId")
                 || !presence.isInLobby(user.id(), session)) {

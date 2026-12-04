@@ -15,7 +15,10 @@ public class ChatService {
     private final GameRepository games;
     private final LoadoutRepository users;
 
-    public ChatService(ChatRepository chat, GameRepository games, LoadoutRepository users) {
+    private final GameService matches;
+
+    public ChatService(ChatRepository chat, GameRepository games, LoadoutRepository users, GameService matches) {
+        this.matches = matches;
         this.chat = chat;
         this.games = games;
         this.users = users;
@@ -30,10 +33,26 @@ public class ChatService {
         if (author.activeGameId() != null || !users.lockUser(author.id()) || games.hasActiveGame(author.id())) {
             throw new LobbyAccessDeniedException();
         }
+        validate(message);
+        return chat.insertMessage("LOBBY", null, author, message);
+    }
+
+    public List<ChatMessage> recentGameChat(long gameId, long viewerId) {
+        matches.requireParticipant(gameId, viewerId);
+        return chat.recent("GAME", gameId, 50);
+    }
+
+    @Transactional
+    public ChatMessage sendGameMessage(long gameId, User author, String message) {
+        matches.requireParticipant(gameId, author.id());
+        validate(message);
+        return chat.insertMessage("GAME", gameId, author, message);
+    }
+
+    private static void validate(String message) {
         if (message == null || message.isBlank() || message.codePointCount(0, message.length()) > 500) {
             throw new IllegalArgumentException("Enter a message of 1–500 characters.");
         }
-        return chat.insertLobbyMessage(author, message);
     }
 
     public static class LobbyAccessDeniedException extends RuntimeException {

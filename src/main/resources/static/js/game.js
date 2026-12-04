@@ -1,4 +1,4 @@
-import { apiRequest, clearApiError } from './api.js';
+import { apiRequest, clearApiError, showView } from './api.js';
 import { connect } from './ws.js';
 import { renderField } from './svg-board.js';
 
@@ -75,7 +75,8 @@ export function startGame(id) {
 
     const endpoint = '/api/games/' + gameId;
     const ui = Object.fromEntries(['status', 'refresh', 'score', 'batter', 'pitcher', 'hint', 'move',
-        'move-fields', 'pitch-field', 'pitch', 'play', 'events', 'telemetry']
+        'move-fields', 'pitch-field', 'pitch', 'play', 'events', 'telemetry', 'chat', 'chat-form',
+        'message', 'send', 'concede', 'result', 'result-title', 'final-score', 'rewards', 'return']
         .map(name => [name, document.querySelector('#game-' + name)]));
     const field = document.querySelector('#baseball-field');
     let state;
@@ -90,6 +91,7 @@ export function startGame(id) {
     function updateControls() {
         ui['move-fields'].disabled = submitting || !synchronized;
         ui.refresh.disabled = Boolean(hydration);
+        ui.concede.disabled = submitting || !synchronized;
     }
 
     function render(view) {
@@ -110,6 +112,17 @@ export function startGame(id) {
             row.textContent = event.outcomeText;
             return row;
         }));
+        ui.concede.hidden = view.status !== 'ACTIVE';
+        if (view.status !== 'ACTIVE') {
+            const viewerId = view.viewerSide === 'HOME' ? view.homeUserId : view.awayUserId;
+            ui['result-title'].textContent = viewerId === view.winnerUserId ? 'You won.' : 'You lost.';
+            ui['final-score'].textContent = (view.status === 'CONCEDED' ? 'Conceded' : 'Final')
+                + ' — Away ' + view.awayScore + ' · Home ' + view.homeScore;
+            ui.rewards.replaceChildren(...(view.postMatchRewards.length
+                ? view.postMatchRewards.map(card => cardText('li', card.name + ' · ' + card.rarity))
+                : [cardText('li', 'No cards awarded.')]));
+            if (!ui.result.open) ui.result.showModal();
+        }
         renderField(field, view);
         ui.move.hidden = !ownTurn;
         ui['pitch-field'].hidden = !pitching;
@@ -177,8 +190,57 @@ export function startGame(id) {
     };
 
     const socket = connect();
+    const messages = new Map();
+    function mergeChat(batch) {
+        for (const msg of batch) {
+            if (msg.roomType === 'GAME' && msg.gameId === gameId) messages.set(msg.id, msg);
+        }
+        const sorted = [...messages.values()].sort((a, b) => a.id - b.id);
+        for (const old of sorted.slice(0, -50)) messages.delete(old.id);
+        ui.chat.replaceChildren(...sorted.slice(-50).map(msg => cardText('li', msg.username + ': ' + msg.message)));
+    }
+    async function loadChat() {
+        try {
+            const batch = await apiRequest('GET', endpoint + '/chat');
+            if (active) mergeChat(batch);
+        } catch {
+            // The API error banner reports history failures; live messages remain available.
+        }
+    }
+    ui['chat-form'].onsubmit = event => {
+        event.preventDefault();
+        const message = ui.message.value.trim();
+        if (!message || [...message].length > 500) {
+            ui.status.textContent = 'Enter a message of 1–500 characters.';
+            return;
+        }
+        if (socket.send('CHAT_SEND', { roomType: 'GAME', gameId, message })) ui.message.value = '';
+    };
+    ui.concede.onclick = async () => {
+        if (!active || submitting || !synchronized || state?.status !== 'ACTIVE'
+            || !window.confirm('Concede this game to your opponent?')) return;
+        submitting = true;
+        updateControls();
+        try {
+            await apiRequest('POST', endpoint + '/concede');
+        } catch {
+            // Reload authoritative state even if the request outcome is uncertain.
+        } finally {
+            if (active) {
+                await refresh();
+                submitting = false;
+                if (active) updateControls();
+            }
+        }
+    };
+    ui.result.oncancel = event => event.preventDefault();
+    ui.return.onclick = () => showView('view-lobby');
+    socket.on('CHAT_MESSAGE', msg => { if (active) mergeChat([msg]); });
+    socket.on('close', () => { ui.message.disabled = ui.send.disabled = true; });
     socket.on('open', () => {
         socket.send('JOIN_GAME', { gameId });
+        ui.message.disabled = ui.send.disabled = false;
+        loadChat();
         refresh();
     });
     socket.on('GAME_STATE_UPDATED', payload => {
@@ -192,6 +254,13 @@ export function startGame(id) {
     currentGame = { gameId, stop() {
         active = false;
         socket.close();
+        ui.message.disabled = ui.send.disabled = true;
+        ui.message.value = '';
+        ui.chat.replaceChildren();
+        ui.concede.hidden = true;
+        ui.concede.onclick = ui.return.onclick = ui['chat-form'].onsubmit = null;
+        if (ui.result.open) ui.result.close();
+        ui.rewards.replaceChildren();
         ui.refresh.onclick = null;
         ui.move.onsubmit = null;
         ui.move.hidden = true;
@@ -201,5 +270,6 @@ export function startGame(id) {
         field.replaceChildren();
         for (const name of ['score', 'batter', 'pitcher', 'hint', 'telemetry']) ui[name].textContent = '';
     } };
+    loadChat();
     refresh();
 }

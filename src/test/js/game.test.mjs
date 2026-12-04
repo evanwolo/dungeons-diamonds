@@ -25,11 +25,12 @@ function element() {
     return {
         children: [], value: '', textContent: '',
         replaceChildren(...children) { this.children = children; this.value = ''; },
-        append(...children) { this.children.push(...children); }
+        append(...children) { this.children.push(...children); },
+        showModal() { this.open = true; }, close() { this.open = false; }
     };
 }
 
-async function setup(handler) {
+async function setup(handler, history = async () => []) {
     const elements = new Map();
     const calls = [];
     const frames = [];
@@ -37,6 +38,7 @@ async function setup(handler) {
     const rendered = [];
     let closed = false;
     const context = createContext({
+        window: { confirm: () => true },
         document: {
             querySelector(selector) {
                 if (!elements.has(selector)) elements.set(selector, element());
@@ -59,9 +61,10 @@ async function setup(handler) {
         }, { context });
     }
 
-    const api = module({ clearApiError() {}, apiRequest(method, path, body) {
+    const views = [];
+    const api = module({ showView(view) { views.push(view); }, clearApiError() {}, apiRequest(method, path, body) {
         calls.push({ method, path, body: body && JSON.parse(JSON.stringify(body)) });
-        return handler(method);
+        return path.endsWith('/chat') ? history() : handler(method, path);
     } });
     const wire = module({ connect: () => ({
         on(type, callback) { events.set(type, callback); },
@@ -72,7 +75,7 @@ async function setup(handler) {
     const game = new SourceTextModule(source, { context });
     await game.link(specifier => ({ './api.js': api, './ws.js': wire, './svg-board.js': board })[specifier]);
     await game.evaluate();
-    return { ...game.namespace, calls, frames, rendered, emit: (type, payload) => events.get(type)(payload),
+    return { ...game.namespace, calls, frames, rendered, views, emit: (type, payload) => events.get(type)(payload),
         ui: name => elements.get('#game-' + name), closed: () => closed };
 }
 
@@ -129,6 +132,39 @@ test('blocks duplicate submissions, then applies the next turn from a sync ping'
     assert.deepEqual(app.calls.at(-1).body, { actionType: 'BATTER_ACTION', playCardId: 1 });
     finishMove({ accepted: true });
     await swing;
+    app.stopGame();
+});
+
+test('merges scoped socket and recovered chat without duplicates', async () => {
+    let resolveHistory;
+    const app = await setup(async () => snapshot(), () => new Promise(resolve => { resolveHistory = resolve; }));
+    app.startGame(9);
+    const msg = { id: 2, roomType: 'GAME', gameId: 9, username: 'A', message: '<hello>' };
+    app.emit('CHAT_MESSAGE', msg);
+    app.emit('CHAT_MESSAGE', { ...msg, gameId: 17, id: 3 });
+    resolveHistory([{ ...msg, id: 1, message: 'first' }, msg]);
+    await tick();
+    assert.deepEqual(app.ui('chat').children.map(row => row.textContent), ['A: first', 'A: <hello>']);
+    app.stopGame();
+});
+
+test('concedes, displays the authoritative result and returns to lobby', async () => {
+    let view = { ...snapshot(), viewerSide: 'AWAY', awayUserId: 20, homeUserId: 21 };
+    const app = await setup(async (method, path) => {
+        if (method === 'POST') {
+            assert.equal(path, '/api/games/9/concede');
+            view = { ...view, status: 'CONCEDED', winnerUserId: 21, postMatchRewards: [] };
+        }
+        return view;
+    });
+    app.startGame(9);
+    await tick();
+    await app.ui('concede').onclick();
+    assert.equal(app.ui('result').open, true);
+    assert.equal(app.ui('result-title').textContent, 'You lost.');
+    assert.equal(app.ui('rewards').children[0].textContent, 'No cards awarded.');
+    app.ui('return').onclick();
+    assert.deepEqual(app.views, ['view-lobby']);
     app.stopGame();
 });
 

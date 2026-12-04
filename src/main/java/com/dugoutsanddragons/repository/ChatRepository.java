@@ -18,31 +18,36 @@ public class ChatRepository {
     }
 
     public List<ChatMessage> findRecentLobby(int limit) {
+        return recent("LOBBY", null, limit);
+    }
+
+    public List<ChatMessage> recent(String room, Long gameId, int limit) {
         var newestFirst = jdbc.query("""
                 SELECT m.id, m.room_type, m.game_id, m.user_id, u.username, m.message, m.created_at
                 FROM chat_messages m JOIN users u ON u.id = m.user_id
-                WHERE m.room_type = ? AND m.game_id IS NULL ORDER BY m.id DESC LIMIT ?
+                WHERE m.room_type = ? AND (m.game_id = ? OR (m.game_id IS NULL AND ? IS NULL)) ORDER BY m.id DESC LIMIT ?
                 """, (row, index) -> new ChatMessage(row.getLong("id"), row.getString("room_type"),
                 row.getObject("game_id", Long.class), row.getLong("user_id"), row.getString("username"),
-                row.getString("message"), row.getTimestamp("created_at").toInstant()), "LOBBY", limit);
+                row.getString("message"), row.getTimestamp("created_at").toInstant()), room, gameId, gameId, limit);
         return List.copyOf(newestFirst.reversed());
     }
 
-    public ChatMessage insertLobbyMessage(User author, String message) {
+    public ChatMessage insertMessage(String room, Long gameId, User author, String message) {
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
-                    "INSERT INTO chat_messages (room_type, game_id, user_id, message) VALUES (?, NULL, ?, ?)",
+                    "INSERT INTO chat_messages (room_type, game_id, user_id, message) VALUES (?, ?, ?, ?)",
                     new String[]{"id"});
-            statement.setString(1, "LOBBY");
-            statement.setLong(2, author.id());
-            statement.setString(3, message);
+            statement.setString(1, room);
+            statement.setObject(2, gameId, java.sql.Types.BIGINT);
+            statement.setLong(3, author.id());
+            statement.setString(4, message);
             return statement;
         }, keys);
         long id = Objects.requireNonNull(keys.getKey(), "Chat insert did not return an id.").longValue();
         Timestamp createdAt = jdbc.queryForObject(
                 "SELECT created_at FROM chat_messages WHERE id = ?", Timestamp.class, id);
-        return new ChatMessage(id, "LOBBY", null, author.id(), author.username(), message,
+        return new ChatMessage(id, room, gameId, author.id(), author.username(), message,
                 Objects.requireNonNull(createdAt).toInstant());
     }
 }

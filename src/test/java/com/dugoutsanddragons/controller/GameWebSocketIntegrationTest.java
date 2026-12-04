@@ -26,6 +26,7 @@ import static com.dugoutsanddragons.controller.GameControllerIntegrationTest.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +88,42 @@ class GameWebSocketIntegrationTest {
             assertThat(end.path("status").asText()).isEqualTo("CONCEDED");
             assertThat(home.next("GAME_OVER")).isEqualTo(end);
             assertThat(outside.messages.poll(250, TimeUnit.MILLISECONDS)).isNull();
+        }
+    }
+
+    @Test
+    void gameChatRequiresJoinedRoomAndHistoryIsParticipantOnly() throws Exception {
+        var game = fixture("chat", jdbc, users, sessions, auth);
+        var outsider = account("chatOut", users, sessions, auth);
+        String frame = mapper.writeValueAsString(java.util.Map.of("type", "CHAT_SEND", "payload",
+                java.util.Map.of("roomType", "GAME", "gameId", game.id(), "message", "Good pitch!")));
+        try (var client = HttpClient.newHttpClient(); var home = connect(client, game.home());
+             var away = connect(client, game.away()); var observer = connect(client, outsider.cookie())) {
+            home.send(frame);
+            assertThat(home.next("WS_ERROR").path("code").asText()).isEqualTo("ROOM_ACCESS_DENIED");
+            home.join(game.id());
+            away.join(game.id());
+            home.send(frame);
+            var received = away.next("CHAT_MESSAGE");
+            assertThat(received.path("userId").asLong()).isEqualTo(game.homeId());
+            assertThat(home.next("CHAT_MESSAGE")).isEqualTo(received);
+            assertThat(observer.messages.poll(250, TimeUnit.MILLISECONDS)).isNull();
+            var history = get(path(game.id(), "chat"));
+            var body = mvc.perform(history.cookie(game.away())).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(mapper.readTree(body).get(0)).isEqualTo(received);
+            for (int i = 1; i <= 51; i++) {
+                jdbc.update("INSERT INTO chat_messages (room_type, game_id, user_id, message) VALUES (?, ?, ?, ?)",
+                        "GAME", game.id(), game.awayId(), "Message " + i);
+            }
+            var restored = mvc.perform(get(path(game.id(), "chat")).cookie(game.home())).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            var recent = mapper.readTree(restored);
+            assertThat(recent.size()).isEqualTo(50);
+            assertThat(recent.get(0).path("message").asText()).isEqualTo("Message 2");
+            assertThat(recent.get(49).path("message").asText()).isEqualTo("Message 51");
+            mvc.perform(get(path(game.id(), "chat"))
+                    .cookie(outsider.cookie())).andExpect(status().isForbidden());
         }
     }
 

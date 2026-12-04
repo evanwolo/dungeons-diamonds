@@ -44,7 +44,7 @@ This document is the exact wire contract between the Spring Boot backend and the
 - `GET /api/games/{gameId}/state` (protected, participant only): returns the authoritative, viewer-specific state. Returns `404 NOT_FOUND` if the game does not exist and `403 FORBIDDEN` if the authenticated user is neither participant.
 - `POST /api/games/{gameId}/move` (protected, participant only): pitch payload is `{ "actionType": "PITCH", "pitchCardId", "playCardId" }`; swing payload is `{ "actionType": "BATTER_ACTION", "playCardId" }`; returns `{ "accepted": true, "turnNumber", "gameStatus" }`; errors include `NOT_YOUR_TURN`, `INVALID_PHASE_ACTION`, `ILLEGAL_CARD_USAGE`, and `GAME_FINISHED`.
 - `POST /api/games/{gameId}/concede` (protected, participant only): returns `{ "gameId", "status": "CONCEDED", "winnerUserId" }`.
-- `GET /api/games/{gameId}/chat` (protected, participant only): returns persisted game chat messages.
+- `GET /api/games/{gameId}/chat` (protected, participant only): returns the latest 50 persisted messages in this game, oldest first, as an array of `CHAT_MESSAGE` payloads. Game chat uses the same nonblank, 500-character limit as lobby chat.
 
 ### Viewer-Specific State
 

@@ -5,6 +5,9 @@ import com.dugoutsanddragons.dto.GameDtos.MoveRequest;
 import com.dugoutsanddragons.dto.GameDtos.MoveResponse;
 import com.dugoutsanddragons.dto.GameDtos.StateView;
 import com.dugoutsanddragons.model.User;
+import com.dugoutsanddragons.model.ChatMessage;
+import com.dugoutsanddragons.service.ChatService;
+import java.util.List;
 import com.dugoutsanddragons.service.GameService;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,7 +16,15 @@ import org.springframework.web.bind.annotation.*;
 public class GameController {
     private final GameService games;
 
-    public GameController(GameService games) {
+    private final ChatService chat;
+
+    @GetMapping("/chat")
+    public List<ChatMessage> history(@PathVariable long gameId, @RequestAttribute("authUser") User user) {
+        return chat.recentGameChat(gameId, user.id());
+    }
+
+    public GameController(GameService games, ChatService chat) {
+        this.chat = chat;
         this.games = games;
     }
 
