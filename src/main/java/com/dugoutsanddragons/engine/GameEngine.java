@@ -55,7 +55,12 @@ public final class GameEngine {
             this(pitchCardId, playCardId, null, null);
         }
     }
-    public record BatterAction(long playCardId) implements Move {}
+    public record BatterAction(long playCardId, PitchPrediction predictedPitch,
+                               Integer targetRow, Integer targetCol) implements Move {
+        public BatterAction(long playCardId) {
+            this(playCardId, null, null, null);
+        }
+    }
     public record MoveResult(GameState state, GameEvent event) {}
 
     public GameState initialize(long gameId, int totalInnings, Match match) {
@@ -120,7 +125,8 @@ public final class GameEngine {
             if (pending.zone() == PendingPitch.Zone.WILD_PITCH) inning.advanceAll(1);
             var context = new MatchupResolver.SwingContext(inning.outs, inning.strikes,
                     inning.runners[1] != null || inning.runners[2] != null, homeBatting,
-                    state.lastPitchCardId(), state.lastPitchClass(), battingState.calledShotUsed());
+                    state.lastPitchCardId(), state.lastPitchClass(), battingState.calledShotUsed(),
+                    move.predictedPitch(), move.targetRow(), move.targetCol());
             swing = matchup.resolveSwing(batter, pitching.pitcher(), pitch, offense, defense, pending,
                     stadium(match), context);
             if (swing.result() == MatchupResolver.PlateResult.CONTACT) {

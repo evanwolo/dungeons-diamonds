@@ -1,6 +1,7 @@
 package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.dto.LobbyDtos.*;
+import com.dugoutsanddragons.exception.LobbyException;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.LobbyService;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,9 @@ public class LobbyController {
 
     @GetMapping("/state")
     public LobbyState getState(@RequestAttribute("authUser") User user) {
+        if (user.activeGameId() != null) {
+            throw new LobbyException(LobbyException.Reason.FORBIDDEN, "Players in an active game cannot view the lobby.");
+        }
         return lobby.getState(user.id());
     }
 

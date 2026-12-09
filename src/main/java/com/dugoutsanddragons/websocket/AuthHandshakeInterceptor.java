@@ -20,15 +20,22 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
 
     private final AuthService auth;
     private final AppProperties properties;
+    private final GameWebSocketHandler webSocketHandler;
 
-    public AuthHandshakeInterceptor(AuthService auth, AppProperties properties) {
+    public AuthHandshakeInterceptor(AuthService auth, AppProperties properties,
+                                    GameWebSocketHandler webSocketHandler) {
         this.auth = auth;
         this.properties = properties;
+        this.webSocketHandler = webSocketHandler;
     }
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
                                    WebSocketHandler handler, Map<String, Object> attributes) {
+        if (webSocketHandler.isAtCapacity()) {
+            response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+            return false;
+        }
         String token = cookieToken(request);
         try {
             User user = auth.resolve(token);

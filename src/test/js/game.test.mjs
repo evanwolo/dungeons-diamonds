@@ -24,7 +24,8 @@ function snapshot(turn = 1, pitch = true, isViewerTurn = true) {
 
 function element() {
     return {
-        children: [], value: '', textContent: '', dataset: {},
+        children: [], value: '', textContent: '', dataset: {}, attrs: {}, style: { setProperty() {} },
+        setAttribute(key, value) { this.attrs[key] = value; },
         replaceChildren(...children) { this.children = children; this.value = ''; },
         append(...children) { this.children.push(...children); },
         showModal() { this.open = true; }, close() { this.open = false; }
@@ -58,7 +59,7 @@ async function setup(handler, history = async () => []) {
     });
     const move = context.document.querySelector('#game-move');
     move.elements = {};
-    for (const name of ['pitch', 'play', 'zone']) {
+    for (const name of ['pitch', 'predict', 'play', 'zone']) {
         const containerId = name === 'zone' ? '#game-strike-zone' : '#game-' + name;
         Object.defineProperty(move.elements, name, { get() {
             return elements.get(containerId)?.children.map(face => face.children[0]).find(input => input.checked);
@@ -105,7 +106,7 @@ test('hydrates the game, joins the game room, and limits moves to compatible car
     const cards = [app.ui('batter'), app.ui('pitcher'),
         app.ui('pitch').children[0], app.ui('play').children[0]];
     const outlines = cards.map(card => {
-        const art = card.children.find(node => node.tag === 'svg');
+        const art = card.children.find(node => node.tag === 'svg') ?? card.children[2]?.children.find(node => node.tag === 'svg');
         assert.equal(art.namespace, 'http://www.w3.org/2000/svg');
         assert.equal(art.attrs['aria-hidden'], 'true');
         assert.ok(art.children.every(path => path.tag === 'path' && path.attrs.fill));
@@ -140,13 +141,13 @@ test('blocks duplicate submissions, then applies the next turn from a sync ping'
     await app.ui('move').onsubmit(event);
     assert.deepEqual(app.calls.filter(call => call.method === 'POST'), [
         { method: 'POST', path: '/api/games/9/move', body: {
-            actionType: 'PITCH', pitchCardId: 21, playCardId: 1, targetRow: 2, targetCol: 2
+            actionType: 'PITCH', pitchCardId: 21, playCardId: 1
         } }
     ]);
     state = snapshot(2, false, false);
     finishMove({ accepted: true, turnNumber: 2 });
     await first;
-    assert.equal(app.ui('move').hidden, false);
+    assert.equal(app.ui('move').hidden, true);
     assert.equal(app.ui('move-fields').disabled, true);
     assert.equal(app.ui('control-bar').hidden, false);
     assert.equal(app.ui('turn-banner').textContent, 'Opponent’s turn to pitch.');
@@ -296,15 +297,13 @@ test('renders the baseball scoreboard element with runs, inning, bases, and coun
     const [linescore, inning, diamond, bso] = scoreboard.children;
 
     const [head, awayRow, homeRow] = linescore.children;
-    assert.deepEqual(head.children.map(cell => cell.textContent), ['INN', '1', '2', '3', 'R']);
-    assert.equal(head.children[2].className.includes('is-current'), true);
+    assert.deepEqual(head.children.map(cell => cell.textContent), ['TEAM', 'R']);
 
     assert.equal(awayRow.className, 'scoreboard-team scoreboard-line-row');
-    assert.deepEqual(awayRow.children.slice(1).map(cell => cell.textContent), ['✓', '✓', '·', '3']);
+    assert.deepEqual(awayRow.children.slice(1).map(cell => cell.textContent), ['3']);
     assert.equal(homeRow.className, 'scoreboard-team scoreboard-line-row is-batting');
     assert.equal(homeRow.children[0].children[2].textContent, 'You');
-    assert.deepEqual(homeRow.children.slice(1).map(cell => cell.textContent), ['✓', '●', '·', '2']);
-    assert.equal(homeRow.children[2].className, 'scoreboard-frame is-active');
+    assert.deepEqual(homeRow.children.slice(1).map(cell => cell.textContent), ['2']);
 
     assert.equal(inning.children[0].textContent, '▼ BOT');
     assert.equal(inning.children[1].textContent, '2');
@@ -324,7 +323,7 @@ test('renders the baseball scoreboard element with runs, inning, bases, and coun
     assert.equal(scoreboard.children.length, 0);
 });
 
-test('renders 3x3 strike zone grid with corner shadow bumpers, syncs play, and submits targetRow and targetCol', async () => {
+test('renders independent edge targets for pitchers and optional pitch and location guesses for batters', async () => {
     const app = await setup(async (method) => {
         if (method === 'POST') return { accepted: true, turnNumber: 2, gameStatus: 'ACTIVE' };
         return {
@@ -340,27 +339,17 @@ test('renders 3x3 strike zone grid with corner shadow bumpers, syncs play, and s
 
     assert.equal(app.ui('zone-field').hidden, false);
     const cells = app.ui('strike-zone').children;
-    assert.equal(cells.length, 13);
+    assert.equal(cells.length, 10);
     assert.equal(cells[4].className, 'strike-zone-cell is-heart');
-    assert.equal(cells[4].children[0].checked, true);
+    assert.equal(cells[4].children[0].disabled, true);
+    assert.equal(cells[9].children[0].checked, true);
 
-    // Select top-right corner bumper (shadow:1,3) -> syncs PAINT_CORNERS (id 4)
-    cells[4].children[0].checked = false;
-    cells[10].children[0].checked = true;
-    cells[10].children[0].onchange();
-    assert.equal(cells[10].className, 'strike-zone-bumper is-tr');
-    assert.equal(app.ui('play').children[1].children[0].checked, true);
-
-    // Select inner cell (zone:1,2) -> syncs ATTACK_ZONE (id 1)
-    cells[10].children[0].checked = false;
-    cells[1].children[0].checked = true;
-    cells[1].children[0].onchange();
-    assert.equal(app.ui('play').children[0].children[0].checked, true);
-
-    // Switch back to top-right corner bumper and submit
-    cells[1].children[0].checked = false;
-    cells[10].children[0].checked = true;
-    cells[10].children[0].onchange();
+    const [attack, paint] = app.ui('play').children;
+    attack.children[0].checked = false;
+    paint.children[0].checked = true;
+    cells[9].children[0].checked = false;
+    cells[2].children[0].checked = true;
+    assert.equal(paint.children[0].checked, true);
 
     await app.ui('move').onsubmit({ preventDefault() {} });
     assert.deepEqual(app.calls.find(call => call.method === 'POST' && call.path === '/api/games/9/move')?.body, {
@@ -371,12 +360,33 @@ test('renders 3x3 strike zone grid with corner shadow bumpers, syncs play, and s
         targetCol: 3
     });
 
-    // When batting, strike zone grid is hidden and cleared
-    const batApp = await setup(async () => snapshot(2, false, true));
+    // When batting, strike zone grid shows 9 cells (no bumpers) for optional zone prediction and pitch prediction cards
+    const batApp = await setup(async method => method === 'POST'
+        ? { accepted: true, turnNumber: 3, gameStatus: 'ACTIVE' }
+        : snapshot(2, false, true));
     batApp.startGame(9);
     await tick();
-    assert.equal(batApp.ui('zone-field').hidden, true);
-    assert.equal(batApp.ui('strike-zone').children.length, 0);
+    assert.equal(batApp.ui('predict-field').hidden, false);
+    assert.equal(batApp.ui('predict').children.length, 3);
+    assert.equal(batApp.ui('predict').children[0].children[0].checked, true);
+    assert.equal(batApp.ui('zone-field').hidden, false);
+    assert.equal(batApp.ui('strike-zone').children.length, 10);
+    assert.equal(batApp.ui('move').elements.zone.value, 'auto');
+
+    // Select Fastball prediction and Heart (2,2) zone prediction, then submit
+    batApp.ui('predict').children[0].children[0].checked = false;
+    batApp.ui('predict').children[1].children[0].checked = true;
+    batApp.ui('strike-zone').children[4].children[0].checked = true;
+    batApp.ui('strike-zone').children[9].children[0].checked = false;
+    await batApp.ui('move').onsubmit({ preventDefault() {} });
+    assert.deepEqual(batApp.calls.find(call => call.method === 'POST' && call.path === '/api/games/9/move')?.body, {
+        actionType: 'BATTER_ACTION',
+        playCardId: 1,
+        predictedPitch: 'FASTBALL',
+        targetRow: 2,
+        targetCol: 2
+    });
+
     app.stopGame();
     batApp.stopGame();
 });
@@ -430,18 +440,17 @@ test('keeps control bar popped up with batter hero, on-deck, lineup popup, and p
     app.startGame(9);
     await tick();
 
-    // Batting while waiting for opponent to pitch: control bar stays popped up with batter, on-deck, lineup, plays
+    // Keep the dugout visible while hiding actions on the opponent's turn.
     assert.equal(app.ui('control-bar').hidden, false);
     assert.equal(app.ui('control-bar').dataset.role, 'batter');
-    assert.equal(app.ui('move').hidden, false);
+    assert.equal(app.ui('move').hidden, true);
     assert.equal(app.ui('move-fields').disabled, true);
-    assert.equal(app.ui('bar-player').children[0].textContent, 'Batter');
-    assert.equal(app.ui('bar-player').children[1].textContent, 'Leadoff');
+    assert.equal(app.ui('bar-player').children[0].children[0].textContent, 'Batter');
+    assert.equal(app.ui('bar-player').children[1].children[1].textContent, 'Leadoff');
     assert.equal(app.ui('batter-dugout').hidden, false);
     assert.equal(app.ui('on-deck').hidden, false);
-    assert.equal(app.ui('on-deck').children[0].textContent, 'On deck');
+    assert.equal(app.ui('on-deck').children[0].textContent, 'On Deck');
     assert.equal(app.ui('on-deck').children[1].textContent, 'Cleanup');
-    assert.ok(app.ui('on-deck').children.find(node => node.tag === 'svg'));
     assert.equal(app.ui('lineup-popup').hidden, true);
     app.ui('lineup-toggle').onclick();
     assert.equal(app.ui('lineup-popup').hidden, false);
@@ -463,10 +472,54 @@ test('keeps control bar popped up with batter hero, on-deck, lineup popup, and p
     await tick();
     assert.equal(app.ui('control-bar').dataset.role, 'pitcher');
     assert.equal(app.ui('move-fields').disabled, false);
-    assert.equal(app.ui('bar-player').children[0].textContent, 'Pitcher');
-    assert.equal(app.ui('bar-player').children[1].textContent, 'Ace Pitcher');
+    assert.equal(app.ui('bar-player').children[0].children[0].textContent, 'Pitcher');
+    assert.equal(app.ui('bar-player').children[1].children[1].textContent, 'Ace Pitcher');
     assert.equal(app.ui('batter-dugout').hidden, true);
     assert.equal(app.ui('pitch-field').hidden, false);
     assert.equal(app.ui('zone-field').hidden, false);
     app.stopGame();
+});
+
+test('renders dice rolls as d20 SVG elements on the field view', async () => {
+    let state = snapshot(1, true, true);
+    const app = await setup(async () => state);
+    assert.equal(app.extractFieldDice(null).length, 0);
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(app.extractFieldDice({ commandDie: 20, commandTotal: 25, swingDie: 1, swingScore: 3 }))),
+        [
+            { label: 'CMD', die: 20, total: 25, side: 'pitcher' },
+            { label: 'SWING', die: 1, total: 3, side: 'batter' }
+        ]
+    );
+
+    app.startGame(9);
+    await tick();
+    assert.equal(app.ui('field-dice').hidden, true);
+    assert.equal(app.ui('field-dice').children.length, 0);
+
+    state = {
+        ...snapshot(2, false, true),
+        latestEvent: {
+            turnNumber: 1,
+            outcomeText: 'Double!',
+            diceLog: { commandDie: 20, commandTotal: 25, stuffDie: 14, stuffScore: 18, swingDie: 1, swingScore: 3 }
+        }
+    };
+    app.emit('GAME_STATE_UPDATED', { gameId: 9, turnNumber: 2 });
+    await tick();
+
+    const fieldDice = app.ui('field-dice');
+    assert.equal(fieldDice.hidden, false);
+    assert.equal(fieldDice.children.length, 3);
+    assert.match(fieldDice.children[0].className, /is-crit/);
+    assert.match(fieldDice.children[2].className, /is-fumble/);
+    assert.equal(fieldDice.children[0].children[0].textContent, 'CMD');
+    const dieSvg = fieldDice.children[0].children[1];
+    assert.equal(dieSvg.tag, 'svg');
+    assert.equal(dieSvg.children.at(-1).textContent, '20');
+    assert.equal(fieldDice.children[0].children[2].textContent, '→ 25');
+
+    app.stopGame();
+    assert.equal(fieldDice.hidden, true);
+    assert.equal(fieldDice.children.length, 0);
 });

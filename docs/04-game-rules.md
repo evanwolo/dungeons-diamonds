@@ -42,7 +42,7 @@ All game entities share the `Card` model differentiated by `CardType`: `BATTER`,
 2. **`PITCHER`:** `{ str, dex, con, intStat, wis, cha, handedness ("L"|"R"), maxStamina (65–100), arsenalSlots (4), equipmentSlots (2), affixes[] }`
 3. **`PITCH`:** `{ pitchClass ("FASTBALL"|"BREAKING"|"OFFSPEED"), baseVeloMph (72.0–99.0), baseSpinRpm (1200–3100), hBreakIn (-20.0..20.0), vBreakIn (-20.0..20.0), staminaCost (3–6), primaryStat ("STR"|"DEX"|"INT"), stuffMod (-2..5), commandMod (-2..5), affixes[] }`
 4. **`EQUIPMENT`:** `{ slotTarget ("BATTER"|"PITCHER"|"ANY"), statBonuses: { str, dex, con, intStat, wis, cha }, evBonusMph, spinBonusRpm, contactBonus, commandBonus, staminaCostDelta, affixes[] }`
-5. **`PLAY`:** `{ side ("OFFENSE"|"DEFENSE"), tier ("BASIC"|"TACTICAL"), playCode, contactMod, evModMph, laBiasDeg, commandMod, stuffMod, specialRule (nullable: "STEAL"|"HIT_AND_RUN"|"BUNT"|"INFIELD_IN"|"PITCHOUT"|"MOUND_VISIT"|"AMBUSH_FASTBALL") }`
+5. **`PLAY`:** `{ side ("OFFENSE"|"DEFENSE"), tier ("BASIC"|"TACTICAL"), playCode, contactMod, evModMph, laBiasDeg, commandMod, stuffMod, specialRule (nullable: "STEAL"|"HIT_AND_RUN"|"BUNT"|"INFIELD_IN"|"PITCHOUT"|"MOUND_VISIT") }`
 6. **`STADIUM`:** `{ lfLineDistFt, lfAlleyDistFt, cfDistFt, rfAlleyDistFt, rfLineDistFt, lfWallHeightFt, cfWallHeightFt, rfWallHeightFt, airDensityFactor (0.80–1.10), windSpeedMph (0.0–15.0), windDirectionDeg (0–359, 0 = out to CF, 180 = in from CF), surfaceType ("NATURAL_GRASS"|"FAST_TURF"|"HARDPACK_DIRT"), groundballSpeedMod (0.90–1.15), outfieldRangeMod (0.90–1.10), homeCrowdChaMod (0–2), pitchRecognitionMod (-2..1), svgThemeKey }`
 
 ### 2.3 Procedural Generator (`CardGenerator`)
@@ -220,7 +220,6 @@ All procedural rolls go through a seeded `DiceRoller` in a fixed field order. It
 - `STEAL` (`OFFENSE`): `contactMod=0, evModMph=0, laBiasDeg=13, specialRule="STEAL"`
 - `HIT_AND_RUN` (`OFFENSE`): `contactMod=1+rarityTier/2, evModMph=0, laBiasDeg=8, specialRule="HIT_AND_RUN"`
 - `BUNT` (`OFFENSE`): `contactMod=3, evModMph=-3.0, laBiasDeg=-8.0, specialRule="BUNT"`
-- `AMBUSH_FASTBALL` (`OFFENSE`): `contactMod=0, evModMph=0, laBiasDeg=18, specialRule="AMBUSH_FASTBALL"`
 - `INFIELD_IN` (`DEFENSE`): `commandMod=0, stuffMod=0, specialRule="INFIELD_IN"`
 - `PITCHOUT` (`DEFENSE`): `commandMod=2, stuffMod=-2, specialRule="PITCHOUT"`
 - `MOUND_VISIT` (`DEFENSE`): `commandMod=1, stuffMod=0, specialRule="MOUND_VISIT"`
@@ -308,8 +307,9 @@ All modifiers are integers unless noted and use `Mod(s) = Math.floorDiv(effectiv
   - `0` for `HEART`, `SHADOW`, `DOTTED`
   - `4` for `CHASE` (`8` if pitch has `SignatureTrait.BOTTOM_FALLS_OUT`)
   - `8` for `BALL`, `WILD_PITCH`
-- **Tactical & Signature Trait Modifiers:**
-  - `AMBUSH_FASTBALL` (`OFFENSE`): if `pitch.pitchClass == FASTBALL`, `+4` SwingScore and `+3.0 mph` EV; else `-3` SwingScore and `+0.0 mph` EV.
+- **Pitch & Zone Prediction (`OFFENSE`, optional on swings):**
+  - **Pitch Prediction (`FASTBALL` | `OFFSPEED`):** `FASTBALL` matches `FASTBALL`; `OFFSPEED` matches `BREAKING` or `OFFSPEED`. Correct prediction grants `+3` SwingScore and `+2.0 mph` EV; incorrect prediction applies `-2` SwingScore.
+  - **Zone Prediction (`targetRow`, `targetCol` in `1..3`):** Exact match with the resolved pitch cell grants `+3` SwingScore and `+2.0 mph` EV; mismatch applies `-1` SwingScore.
   - `CALLED_SHOT` (`BATTER` trait): if `!calledShotUsed && playCode == POWER_SWING && zoneBand == HEART`, mark `calledShotUsed = true`, add `+3` SwingScore and `+5.0 mph` EV.
   - `PAINT_THE_BLACK` (`PITCHER` trait): `+2` StuffScore on `SHADOW` or `DOTTED`; converts `MISTAKE` on `PAINT_CORNERS` to `SHADOW` (`zoneStuffMod = 0`).
   - `CRUSH_MISTAKES` (`EQUIPMENT` trait on batter): `-2` StuffScore when `zoneBand == HEART`.

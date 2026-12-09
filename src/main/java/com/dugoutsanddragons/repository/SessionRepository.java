@@ -5,7 +5,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -29,6 +35,39 @@ public class SessionRepository {
         return jdbcTemplate.query("SELECT token, user_id, ip_address, user_agent, expires_at FROM sessions WHERE token = ? AND expires_at > ?",
                 rs -> rs.next() ? Optional.of(new Session(rs.getString("token"), rs.getLong("user_id"), rs.getString("ip_address"),
                         rs.getString("user_agent"), rs.getTimestamp("expires_at").toInstant())) : Optional.empty(), storageKey(token), now);
+    }
+
+    public Map<String, Long> findValidUserIds(Collection<String> tokens, Instant now) {
+        Map<String, String> keyToToken = new HashMap<>();
+        for (String token : tokens) {
+            if (token != null && !token.isBlank()) {
+                keyToToken.put(storageKey(token), token);
+            }
+        }
+        if (keyToToken.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> valid = new HashMap<>(keyToToken.size());
+        List<String> keys = new ArrayList<>(keyToToken.keySet());
+        for (int start = 0; start < keys.size(); start += 500) {
+            List<String> chunk = keys.subList(start, Math.min(start + 500, keys.size()));
+            String placeholders = String.join(",", Collections.nCopies(chunk.size(), "?"));
+            Object[] args = new Object[chunk.size() + 1];
+            args[0] = now;
+            for (int i = 0; i < chunk.size(); i++) {
+                args[i + 1] = chunk.get(i);
+            }
+            jdbcTemplate.query(
+                    "SELECT token, user_id FROM sessions WHERE expires_at > ? AND token IN (" + placeholders + ")",
+                    rs -> {
+                        String rawToken = keyToToken.get(rs.getString("token"));
+                        if (rawToken != null) {
+                            valid.put(rawToken, rs.getLong("user_id"));
+                        }
+                    },
+                    args);
+        }
+        return valid;
     }
 
     public void delete(String token) {

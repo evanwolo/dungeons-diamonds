@@ -1,6 +1,7 @@
 package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.config.AppProperties;
+import com.dugoutsanddragons.config.ClientIpResolver;
 import com.dugoutsanddragons.config.RequestBudget;
 import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.dto.AuthDtos;
@@ -29,13 +30,16 @@ public class AuthController {
     private final AuthService authService;
     private final AppProperties properties;
     private final RequestBudget budget;
+    private final ClientIpResolver clientIpResolver;
     @Value("${dugouts.secure-cookies:false}")
     private boolean secureCookies;
 
-    public AuthController(AuthService authService, AppProperties properties, RequestBudget budget) {
+    public AuthController(AuthService authService, AppProperties properties, RequestBudget budget,
+                          ClientIpResolver clientIpResolver) {
         this.authService = authService;
         this.properties = properties;
         this.budget = budget;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @GetMapping("/nonce")
@@ -86,7 +90,7 @@ public class AuthController {
         return null;
     }
 
-    private String clientIp(HttpServletRequest request) { return request.getRemoteAddr(); }
+    private String clientIp(HttpServletRequest request) { return clientIpResolver.resolve(request); }
     private String userAgent(HttpServletRequest request) { return request.getHeader("User-Agent"); }
 
     private ResponseCookie sessionCookie(String value, int maxAge) {

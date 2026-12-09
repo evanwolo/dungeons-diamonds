@@ -39,43 +39,67 @@
     </section>
 
     <section id="view-lobby" class="view" aria-labelledby="lobby-heading" hidden>
-        <h2 id="lobby-heading">Lobby</h2>
-        <p id="lobby-status" role="status"></p>
+        <div class="lobby-topbar tile-win">
+            <div class="tile-titlebar">
+                <h2 id="lobby-heading" class="tile-title">Clubhouse Lobby</h2>
+                <p id="lobby-status" class="tile-status" role="status"></p>
+            </div>
+        </div>
         <div class="lobby-layout">
             <aside class="lobby-sidebar" aria-label="Lobby sidebar">
-                <nav class="sidebar-nav" aria-label="Clubhouse menu">
-                    <h3 id="sidebar-menu-heading">Clubhouse</h3>
-                    <div class="sidebar-nav-buttons">
-                        <button id="nav-roster" type="button" class="sidebar-nav-btn is-active" aria-pressed="true">Roster &amp; Decks</button>
-                        <button id="nav-inventory" type="button" class="sidebar-nav-btn" aria-pressed="false">Card Inventory</button>
+                <section class="tile-win sidebar-active-deck" aria-labelledby="sidebar-deck-heading">
+                    <div class="tile-titlebar">
+                        <h3 id="sidebar-deck-heading" class="tile-title">Match Deck</h3>
                     </div>
-                </nav>
-                <section class="sidebar-active-deck" aria-labelledby="sidebar-deck-heading">
-                    <h3 id="sidebar-deck-heading">Match Deck</h3>
-                    <label for="sidebar-deck-select" class="visually-hidden">Select deck for matches</label>
-                    <select id="sidebar-deck-select" disabled></select>
-                    <p id="sidebar-deck-meta" class="field-help"></p>
+                    <div class="tile-body">
+                        <label for="sidebar-deck-select" class="visually-hidden">Select deck for matches</label>
+                        <select id="sidebar-deck-select" disabled></select>
+                        <p id="sidebar-deck-meta" class="field-help"></p>
+                    </div>
                 </section>
-                <section aria-labelledby="lobby-players-heading">
-                    <h3 id="lobby-players-heading">Online players</h3>
-                    <ul id="lobby-players"></ul>
+                <section class="tile-win lobby-social-win" aria-label="Players and challenges">
+                    <div class="tile-titlebar">
+                        <span class="tile-title">Clubhouse</span>
+                        <div class="tile-tabs" role="tablist" aria-label="Players and challenges">
+                            <button id="lobby-tab-players" type="button" class="tile-tab is-active" role="tab" aria-selected="true" data-lobby-tab="players">Players</button>
+                            <button id="lobby-tab-challenges" type="button" class="tile-tab" role="tab" aria-selected="false" data-lobby-tab="challenges">Challenges</button>
+                        </div>
+                    </div>
+                    <div class="tile-body tile-body-scroll">
+                        <section id="lobby-pane-players" aria-labelledby="lobby-players-heading">
+                            <h3 id="lobby-players-heading" class="visually-hidden">Online players</h3>
+                            <ul id="lobby-players" class="data-list"></ul>
+                        </section>
+                        <section id="lobby-pane-challenges" aria-labelledby="lobby-challenges-heading" hidden>
+                            <h3 id="lobby-challenges-heading" class="visually-hidden">Challenges</h3>
+                            <p id="lobby-challenge-status" role="status"></p>
+                            <ul id="lobby-challenges" class="data-list"></ul>
+                        </section>
+                    </div>
                 </section>
-                <section aria-labelledby="lobby-challenges-heading">
-                    <h3 id="lobby-challenges-heading">Challenges</h3>
-                    <p id="lobby-challenge-status" role="status"></p>
-                    <ul id="lobby-challenges"></ul>
-                </section>
-                <section aria-labelledby="lobby-chat-heading">
-                    <h3 id="lobby-chat-heading">Chat</h3>
-                    <ul id="lobby-chat" role="log" aria-label="Lobby chat"></ul>
-                    <form id="lobby-chat-form">
-                        <label for="lobby-message">Message</label>
-                        <input id="lobby-message" required disabled>
-                        <button id="lobby-send" type="submit" disabled>Send</button>
-                    </form>
+                <section class="tile-win lobby-chat-win" aria-labelledby="lobby-chat-heading">
+                    <div class="tile-titlebar">
+                        <h3 id="lobby-chat-heading" class="tile-title">Lobby Chat</h3>
+                    </div>
+                    <div class="tile-body tile-body-flex">
+                        <ul id="lobby-chat" class="data-list tile-scroll" role="log" aria-label="Lobby chat"></ul>
+                        <form id="lobby-chat-form">
+                            <label for="lobby-message" class="visually-hidden">Message</label>
+                            <input id="lobby-message" placeholder="Message…" required disabled>
+                            <button id="lobby-send" type="submit" disabled>Send</button>
+                        </form>
+                    </div>
                 </section>
             </aside>
-            <div class="lobby-main">
+            <div class="lobby-main tile-win">
+                <div class="tile-titlebar">
+                    <span class="tile-title">Workspace</span>
+                    <nav class="tile-tabs" aria-label="Clubhouse menu">
+                        <button id="nav-roster" type="button" class="tile-tab sidebar-nav-btn is-active" aria-pressed="true">Roster &amp; Decks</button>
+                        <button id="nav-inventory" type="button" class="tile-tab sidebar-nav-btn" aria-pressed="false">Card Inventory</button>
+                    </nav>
+                </div>
+                <div class="tile-body tile-body-scroll">
                 <section id="roster-panel" aria-labelledby="loadout-heading">
                     <div class="roster-header">
                         <h3 id="loadout-heading">Roster &amp; Deck Builder</h3>
@@ -157,78 +181,73 @@
                     </div>
                     <div id="inventory-grid" class="inventory-grid"></div>
                 </section>
+                </div>
             </div>
         </div>
     </section>
 
     <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
-        <header class="game-header">
+        <header class="game-header tile-win">
             <div class="game-header-info">
-                <h2 id="game-heading">Game</h2>
+                <h2 id="game-heading" class="tile-title">Match</h2>
                 <p id="game-score" class="visually-hidden"></p>
                 <p id="game-status" role="status"></p>
             </div>
             <div id="game-scoreboard" class="scoreboard" role="region" aria-label="Scoreboard"></div>
             <div class="game-header-actions">
-                <button id="game-refresh" type="button">Refresh game</button>
-                <button type="button" id="game-concede" class="secondary" hidden>Concede game</button>
+                <button id="game-refresh" type="button">Refresh</button>
+                <button type="button" id="game-concede" class="secondary" hidden>Concede</button>
             </div>
         </header>
         <div class="game-stage">
-            <div class="matchup">
-                <div class="field-stage">
-                    <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
-                    <article id="game-pitcher" class="player-card"></article>
-                    <article id="game-batter" class="player-card"></article>
-                    <article id="game-runner-first" class="player-card player-card-runner" hidden></article>
-                    <article id="game-runner-second" class="player-card player-card-runner" hidden></article>
-                    <article id="game-runner-third" class="player-card player-card-runner" hidden></article>
-                    <article id="game-fielder-0" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-1" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-2" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-3" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-4" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-5" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-6" class="player-card player-card-fielder" hidden></article>
-                    <article id="game-fielder-7" class="player-card player-card-fielder" hidden></article>
+            <section class="tile-win field-win" aria-label="Baseball diamond">
+                <div class="tile-titlebar">
+                    <span class="tile-title">Diamond</span>
+                    <span id="game-field-meta" class="tile-meta"></span>
                 </div>
-            </div>
-            <aside class="game-sidebar" aria-label="Play log and chat">
-                <section class="game-panel" aria-labelledby="game-events-heading">
-                    <h3 id="game-events-heading">Recent plays</h3>
-                    <p id="game-telemetry" hidden></p>
-                    <ul id="game-events"></ul>
-                </section>
-                <section class="game-panel game-chat-panel" aria-labelledby="game-chat-heading">
-                    <h3 id="game-chat-heading">Game chat</h3>
-                    <ul id="game-chat" role="log" aria-label="Game chat"></ul>
-                    <form id="game-chat-form">
-                        <label for="game-message" class="visually-hidden">Message</label>
-                        <input id="game-message" placeholder="Message" required disabled>
-                        <button type="submit" id="game-send" disabled>Send</button>
-                    </form>
-                </section>
-            </aside>
-        </div>
-        <div id="game-control-bar" class="player-control-bar" role="region" aria-label="Player controls" hidden>
-            <div class="control-bar-header">
-                <p id="game-turn-banner" class="control-bar-status" aria-live="polite"></p>
+                <div class="matchup">
+                    <div class="field-stage">
+                        <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
+                        <div id="game-field-dice" class="field-dice" aria-live="polite" aria-label="Latest dice roll" hidden></div>
+                        <article id="game-pitcher" class="player-card"></article>
+                        <article id="game-batter" class="player-card"></article>
+                        <article id="game-runner-first" class="player-card player-card-runner" hidden></article>
+                        <article id="game-runner-second" class="player-card player-card-runner" hidden></article>
+                        <article id="game-runner-third" class="player-card player-card-runner" hidden></article>
+                        <article id="game-fielder-0" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-1" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-2" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-3" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-4" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-5" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-6" class="player-card player-card-fielder" hidden></article>
+                        <article id="game-fielder-7" class="player-card player-card-fielder" hidden></article>
+                    </div>
+                </div>
+            </section>
+        <div id="game-control-bar" class="tile-win player-control-bar" role="region" aria-label="At-bat decisions" hidden>
+            <div class="tile-titlebar control-bar-header">
+                <div class="control-bar-title-group">
+                    <span id="game-role-badge" class="control-bar-role-badge">PITCHING</span>
+
+                    <p id="game-turn-banner" class="control-bar-status" aria-live="polite"></p>
+                </div>
                 <p id="game-hint" hidden></p>
             </div>
             <div class="control-bar-layout">
-                <div class="control-bar-hero-slot">
-                    <article id="game-bar-player" class="player-card control-bar-hero-card"></article>
-                </div>
-                <div id="game-batter-dugout" class="control-bar-dugout" hidden>
-                    <article id="game-on-deck" class="player-card control-bar-on-deck-card" aria-label="Batter on deck"></article>
-                    <div class="lineup-popup-wrap">
-                        <button type="button" id="game-lineup-toggle" class="lineup-toggle-btn" aria-expanded="false" aria-controls="game-lineup-popup">Lineup</button>
-                        <div id="game-lineup-popup" class="lineup-popup" role="region" aria-label="Batting lineup" hidden>
-                            <div class="lineup-popup-head">
-                                <h3>Batting lineup</h3>
-                                <button type="button" id="game-lineup-close" class="lineup-close-btn" aria-label="Close lineup">×</button>
+                <div class="control-bar-identity">
+                    <article id="game-bar-player" class="control-bar-hud-card"></article>
+                    <div id="game-batter-dugout" class="control-bar-dugout" hidden>
+                        <article id="game-on-deck" class="control-bar-on-deck-chip" aria-label="Batter on deck"></article>
+                        <div class="lineup-popup-wrap">
+                            <button type="button" id="game-lineup-toggle" class="lineup-toggle-btn" aria-expanded="false" aria-controls="game-lineup-popup">Lineup</button>
+                            <div id="game-lineup-popup" class="lineup-popup" role="region" aria-label="Batting lineup" hidden>
+                                <div class="lineup-popup-head">
+                                    <h3>Batting lineup</h3>
+                                    <button type="button" id="game-lineup-close" class="lineup-close-btn" aria-label="Close lineup">×</button>
+                                </div>
+                                <ol id="game-lineup-list" class="lineup-list"></ol>
                             </div>
-                            <ol id="game-lineup-list" class="lineup-list"></ol>
                         </div>
                     </div>
                 </div>
@@ -237,27 +256,80 @@
                         <legend class="visually-hidden">Your move</legend>
                         <div class="control-bar-hands">
                             <fieldset id="game-pitch-field">
-                                <legend>Choose a pitch</legend>
+                                <legend id="game-pitch-legend">Pitch arsenal</legend>
                                 <div id="game-pitch" class="card-hand"></div>
                             </fieldset>
+                            <fieldset id="game-predict-field" hidden>
+                                <legend id="game-predict-legend">Read the pitch</legend>
+                                <div id="game-predict" class="card-hand"></div>
+                                <p class="decision-help">On a swing: right +3 swing / +2 mph; wrong −2 swing.</p>
+                            </fieldset>
                             <fieldset id="game-zone-field" hidden>
-                                <legend>Target zone</legend>
+                                <legend id="game-zone-legend">Edge target</legend>
                                 <div class="strike-zone-stage">
-                                    <div id="game-strike-zone" class="strike-zone-box" role="radiogroup" aria-label="Strike zone and corner shadow targets"></div>
+                                    <div id="game-strike-zone" class="strike-zone-box" role="radiogroup" aria-labelledby="game-zone-legend" aria-describedby="game-zone-help"></div>
                                     <svg class="strike-zone-plate" viewBox="0 0 120 34" aria-hidden="true">
                                         <polygon points="10,4 110,4 110,18 60,31 10,18" />
                                     </svg>
+                                    <span id="game-zone-help" class="strike-zone-legend">Only used if the pitch lands on the edge.</span>
                                 </div>
                             </fieldset>
                             <fieldset id="game-play-field">
-                                <legend>Choose a play</legend>
+                                <legend id="game-play-legend">Defensive call</legend>
                                 <div id="game-play" class="card-hand"></div>
                             </fieldset>
                         </div>
-                        <button type="submit" class="control-bar-submit">Submit move</button>
+                        <div class="control-bar-action">
+                            <p id="game-move-summary" class="control-bar-summary" aria-live="polite"></p>
+                            <button type="submit" id="game-submit" class="control-bar-submit">Submit move</button>
+                        </div>
                     </fieldset>
                 </form>
             </div>
+        </div>
+            <aside class="game-sidebar" aria-label="Dice rolls, play log, matchup, and chat">
+                <section id="game-dice-window" class="tile-win game-dice-win" aria-labelledby="game-dice-heading">
+                    <div class="tile-titlebar">
+                        <h3 id="game-dice-heading" class="tile-title">Last pitch</h3>
+                        <span id="game-dice-turn" class="tile-meta"></span>
+                    </div>
+                    <div class="tile-body tile-body-scroll">
+                        <p id="game-last-outcome" class="last-outcome" role="status"></p>
+                        <div id="game-dice-rolls" class="dice-rolls-panel">
+                            <p class="dice-empty">Awaiting first pitch roll…</p>
+                        </div>
+                        <p id="game-telemetry" hidden></p>
+                    </div>
+                </section>
+                <section class="tile-win game-comms-win" aria-label="Play log, chat, and matchup">
+                    <div class="tile-titlebar">
+                        <div class="tile-tabs" role="tablist" aria-label="Match data tabs">
+                            <button id="game-tab-events" type="button" class="tile-tab is-active" role="tab" aria-selected="true" data-game-tab="events">Plays</button>
+                            <button id="game-tab-chat" type="button" class="tile-tab" role="tab" aria-selected="false" data-game-tab="chat">Chat</button>
+                            <button id="game-tab-matchup" type="button" class="tile-tab" role="tab" aria-selected="false" data-game-tab="matchup">Matchup</button>
+                        </div>
+                    </div>
+                    <div class="tile-body tile-body-flex">
+                        <section id="game-pane-events" class="game-pane" aria-labelledby="game-events-heading">
+                            <h3 id="game-events-heading" class="game-pane-heading">Recent plays</h3>
+                            <ul id="game-events" class="data-list tile-scroll"></ul>
+                        </section>
+                        <section id="game-pane-chat" class="game-pane game-chat-panel" aria-labelledby="game-chat-heading" hidden>
+                            <h3 id="game-chat-heading" class="game-pane-heading">Game chat</h3>
+                            <ul id="game-chat" class="data-list tile-scroll" role="log" aria-label="Game chat"></ul>
+                            <form id="game-chat-form">
+                                <label for="game-message" class="visually-hidden">Message</label>
+                                <input id="game-message" placeholder="Message…" required disabled>
+                                <button type="submit" id="game-send" disabled>Send</button>
+                            </form>
+                        </section>
+                        <section id="game-pane-matchup" class="game-pane" aria-labelledby="game-matchup-heading" hidden>
+                            <h3 id="game-matchup-heading" class="game-pane-heading">Pitcher vs Batter Matchup</h3>
+                            <div id="game-matchup-table" class="tile-scroll"></div>
+                        </section>
+                    </div>
+                </section>
+            </aside>
         </div>
         <dialog id="game-result" aria-labelledby="game-result-title">
             <h3 id="game-result-title"></h3>

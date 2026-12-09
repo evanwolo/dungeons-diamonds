@@ -159,6 +159,26 @@ class LobbyWebSocketIntegrationTest {
         assertThat(recipient.frames).isEmpty();
     }
 
+    @Test
+    void broadcastsChatToPopulatedLobbyUsingBatchedValidation() throws Exception {
+        List<Peer> lobbyPeers = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            Peer peer = connect("crowd_" + i);
+            lobbyPeers.add(peer);
+            peer.send(JOIN);
+            for (Peer joined : lobbyPeers) {
+                joined.next("PRESENCE_UPDATE");
+            }
+        }
+        long startNanos = System.nanoTime();
+        lobbyPeers.getFirst().send(CHAT);
+        for (Peer peer : lobbyPeers) {
+            assertThat(peer.next("CHAT_MESSAGE").path("username").asText()).isEqualTo("crowd_0");
+        }
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+        assertThat(elapsedMs).isLessThan(2_000L);
+    }
+
     private Peer connect(String username) {
         long userId = users.insert(username, "unused");
         var peer = new Peer(userId);

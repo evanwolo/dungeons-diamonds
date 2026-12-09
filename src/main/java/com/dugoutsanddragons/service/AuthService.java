@@ -12,7 +12,9 @@ import com.dugoutsanddragons.repository.UserRepository;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HexFormat;
+import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -80,6 +82,10 @@ public class AuthService {
         }
         Session session = sessionRepository.findValid(token, Instant.now()).orElseThrow(UnauthorizedException::new);
         return userRepository.findById(session.userId()).orElseThrow(UnauthorizedException::new);
+    }
+
+    public Map<String, Long> resolveValidUserIds(Collection<String> tokens) {
+        return sessionRepository.findValidUserIds(tokens, Instant.now());
     }
 
     public User restore(User user) {

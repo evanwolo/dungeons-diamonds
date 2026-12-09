@@ -211,19 +211,26 @@ public class WsMessageRouter {
     private void broadcast(WsEnvelope<?> envelope, List<PresenceRegistry.PlayerPresence> recipients)
             throws JacksonException {
         var message = new TextMessage(mapper.writeValueAsString(envelope));
+        List<String> tokens = recipients.stream()
+                .map(PresenceRegistry.PlayerPresence::session)
+                .filter(WebSocketSession::isOpen)
+                .map(session -> (String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN))
+                .filter(token -> token != null && !token.isBlank())
+                .distinct()
+                .toList();
+        Map<String, Long> validUsers = tokens.isEmpty() ? Map.of() : auth.resolveValidUserIds(tokens);
         for (var recipient : recipients) {
             WebSocketSession session = recipient.session();
             try {
                 if (session.isOpen()) {
-                    User user = auth.resolve((String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN));
-                    if (user.id() != recipient.player().userId()) {
+                    String token = (String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN);
+                    Long userId = token == null ? null : validUsers.get(token);
+                    if (userId == null || userId != recipient.player().userId()) {
                         close(session, CloseStatus.POLICY_VIOLATION);
                         continue;
                     }
                     session.sendMessage(message);
                 }
-            } catch (UnauthorizedException expired) {
-                close(session, CloseStatus.POLICY_VIOLATION);
             } catch (IOException | IllegalStateException failure) {
                 close(session, CloseStatus.SERVER_ERROR);
             }

@@ -6,6 +6,7 @@ import com.dugoutsanddragons.model.Card;
 import com.dugoutsanddragons.model.CardRarity;
 import com.dugoutsanddragons.model.DiceLog;
 import com.dugoutsanddragons.model.GameState;
+import com.dugoutsanddragons.model.PitchPrediction;
 import com.dugoutsanddragons.model.SignatureTrait;
 import java.util.List;
 
@@ -16,9 +17,14 @@ public final class GameDtos {
     public enum ActionType { PITCH, BATTER_ACTION }
 
     public record MoveRequest(ActionType actionType, Long pitchCardId, Long playCardId,
-                              Integer targetRow, Integer targetCol) {
+                              Integer targetRow, Integer targetCol, PitchPrediction predictedPitch) {
         public MoveRequest(ActionType actionType, Long pitchCardId, Long playCardId) {
-            this(actionType, pitchCardId, playCardId, null, null);
+            this(actionType, pitchCardId, playCardId, null, null, null);
+        }
+
+        public MoveRequest(ActionType actionType, Long pitchCardId, Long playCardId,
+                           Integer targetRow, Integer targetCol) {
+            this(actionType, pitchCardId, playCardId, targetRow, targetCol, null);
         }
     }
     public record MoveResponse(boolean accepted, int turnNumber, GameState.Status gameStatus) {}

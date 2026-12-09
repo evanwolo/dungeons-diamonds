@@ -29,14 +29,17 @@ public class RequestSecurityFilter extends OncePerRequestFilter {
     private static final Set<String> AUTH_ENDPOINTS = Set.of(
             "/api/auth/login", "/api/auth/logout", "/api/auth/register", "/api/auth/nonce");
     private final RequestBudget budget;
+    private final ClientIpResolver clientIpResolver;
     private final ObjectMapper mapper;
     private final String publicOrigin;
     private final boolean secureCookies;
 
-    public RequestSecurityFilter(RequestBudget budget, ObjectMapper mapper,
+    public RequestSecurityFilter(RequestBudget budget, ClientIpResolver clientIpResolver, ObjectMapper mapper,
                                  @Value("${dugouts.public-origin:}") String publicOrigin,
-                                 @Value("${dugouts.secure-cookies:false}") boolean secureCookies) {
+                                 @Value("${dugouts.secure-cookies:false}") boolean secureCookies,
+                                 @Value("${spring.datasource.url:}") String datasourceUrl) {
         this.budget = budget;
+        this.clientIpResolver = clientIpResolver;
         this.mapper = mapper;
         if (secureCookies || !publicOrigin.isEmpty()) {
             URI origin = URI.create(publicOrigin);
@@ -45,9 +48,28 @@ public class RequestSecurityFilter extends OncePerRequestFilter {
                     || origin.getRawQuery() != null || origin.getRawFragment() != null || !secureCookies) {
                 throw new IllegalArgumentException("Set secure cookies and an HTTPS public origin together");
             }
+            validatePublicDatasourceTls(datasourceUrl);
         }
         this.publicOrigin = publicOrigin;
         this.secureCookies = secureCookies;
+    }
+
+    private static void validatePublicDatasourceTls(String datasourceUrl) {
+        if (datasourceUrl == null || !datasourceUrl.regionMatches(true, 0, "jdbc:mysql:", 0, "jdbc:mysql:".length())) {
+            return;
+        }
+        int queryStart = datasourceUrl.indexOf('?');
+        String query = queryStart >= 0 ? datasourceUrl.substring(queryStart + 1) : "";
+        boolean verified = false;
+        for (String param : query.split("&")) {
+            int eq = param.indexOf('=');
+            if (eq > 0 && "sslMode".equalsIgnoreCase(param.substring(0, eq))) {
+                verified = "VERIFY_IDENTITY".equalsIgnoreCase(param.substring(eq + 1));
+            }
+        }
+        if (!verified) {
+            throw new IllegalArgumentException("Public deployment requires sslMode=VERIFY_IDENTITY on MySQL datasource URL");
+        }
     }
 
     @Override
@@ -81,7 +103,7 @@ public class RequestSecurityFilter extends OncePerRequestFilter {
         String scope = auth ? "auth" : socket ? "socket" : "api";
         String clientScope = auth ? path : scope;
         if (!budget.allowRequest(scope, auth ? 300 : socket ? 600 : 6000,
-                clientScope + ":" + request.getRemoteAddr(), auth ? 30 : socket ? 60 : 600)) {
+                clientScope + ":" + clientIpResolver.resolve(request), auth ? 30 : socket ? 60 : 600)) {
             // Log once per scope/window, without request bodies, credentials, or token values.
             if (budget.allow("log:" + scope, 1)) LOG.warn("Request rate limited in {} scope", scope);
             response.setHeader("Retry-After", "60");

@@ -7,5 +7,5 @@ public record PlayPayload(Side side, Tier tier, String playCode, int contactMod,
 
     public enum Tier { BASIC, TACTICAL }
 
-    public enum SpecialRule { STEAL, HIT_AND_RUN, BUNT, INFIELD_IN, PITCHOUT, MOUND_VISIT, AMBUSH_FASTBALL }
+    public enum SpecialRule { STEAL, HIT_AND_RUN, BUNT, INFIELD_IN, PITCHOUT, MOUND_VISIT }
 }

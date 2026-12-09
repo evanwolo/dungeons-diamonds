@@ -189,7 +189,9 @@ public class GameService {
         if (request.actionType() == null || request.playCardId() == null) throw new InvalidPhaseActionException();
         return switch (request.actionType()) {
             case PITCH -> {
-                if (request.pitchCardId() == null) throw new InvalidPhaseActionException();
+                if (request.pitchCardId() == null || request.predictedPitch() != null) {
+                    throw new InvalidPhaseActionException();
+                }
                 Integer row = request.targetRow();
                 Integer col = request.targetCol();
                 if ((row == null) != (col == null)) throw new InvalidPhaseActionException();
@@ -199,10 +201,16 @@ public class GameService {
                 yield new GameEngine.PitchMove(request.pitchCardId(), request.playCardId(), row, col);
             }
             case BATTER_ACTION -> {
-                if (request.pitchCardId() != null || request.targetRow() != null || request.targetCol() != null) {
+                if (request.pitchCardId() != null) {
                     throw new InvalidPhaseActionException();
                 }
-                yield new GameEngine.BatterAction(request.playCardId());
+                Integer row = request.targetRow();
+                Integer col = request.targetCol();
+                if ((row == null) != (col == null)) throw new InvalidPhaseActionException();
+                if (row != null && (row < 1 || row > 3 || col < 1 || col > 3)) {
+                    throw new InvalidPhaseActionException();
+                }
+                yield new GameEngine.BatterAction(request.playCardId(), request.predictedPitch(), row, col);
             }
         };
     }

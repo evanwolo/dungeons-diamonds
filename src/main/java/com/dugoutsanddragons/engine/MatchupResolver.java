@@ -69,7 +69,14 @@ public final class MatchupResolver {
                               Integer swingScore, Integer batterTakeDie, Integer pitcherTakeDie,
                               boolean calledShot, BattedBallPhysics.Contact contact) {}
     public record SwingContext(int outs, int strikes, boolean scoringPosition, boolean homeBatting,
-                               Long lastPitchId, PitchPayload.PitchClass lastPitchClass, boolean calledShotUsed) {}
+                               Long lastPitchId, PitchPayload.PitchClass lastPitchClass, boolean calledShotUsed,
+                               PitchPrediction predictedPitch, Integer targetRow, Integer targetCol) {
+        public SwingContext(int outs, int strikes, boolean scoringPosition, boolean homeBatting,
+                            Long lastPitchId, PitchPayload.PitchClass lastPitchClass, boolean calledShotUsed) {
+            this(outs, strikes, scoringPosition, homeBatting, lastPitchId, lastPitchClass, calledShotUsed,
+                    null, null, null);
+        }
+    }
     private record Location(Zone zone, int stuffMod) {}
 
     public PitchResult resolvePitch(Player pitcher, Card pitchCard, Card playCard,
@@ -205,9 +212,23 @@ public final class MatchupResolver {
         if (grip.pitchClass() == FASTBALL && batter.hasAffix(FASTBALL_HUNTER)) swing++;
 
         double evBonus = 0;
-        if (offense.specialRule() == SpecialRule.AMBUSH_FASTBALL) {
-            swing += grip.pitchClass() == FASTBALL ? 4 : -3;
-            if (grip.pitchClass() == FASTBALL) evBonus += 3;
+        if (context.predictedPitch() != null) {
+            boolean predictedFastball = context.predictedPitch() == PitchPrediction.FASTBALL;
+            boolean actualFastball = grip.pitchClass() == FASTBALL;
+            if (predictedFastball == actualFastball) {
+                swing += 3;
+                evBonus += 2.0;
+            } else {
+                swing -= 2;
+            }
+        }
+        if (context.targetRow() != null && context.targetCol() != null) {
+            if (pitch.row() == context.targetRow() && pitch.column() == context.targetCol()) {
+                swing += 3;
+                evBonus += 2.0;
+            } else {
+                swing -= 1;
+            }
         }
         boolean calledShot = !context.calledShotUsed() && batter.card().traitCode() == CALLED_SHOT
                 && "POWER_SWING".equals(offense.playCode()) && pitch.zone() == Zone.HEART;

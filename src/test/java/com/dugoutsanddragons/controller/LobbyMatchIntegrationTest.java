@@ -115,6 +115,9 @@ class LobbyMatchIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT status FROM challenges WHERE id = ?", String.class, otherChallenge))
                 .isEqualTo("CANCELLED");
         assertThat(state(observer).path("onlinePlayers").toString()).doesNotContain("matchHome", "matchAway");
+        mvc.perform(get("/api/lobby/state").cookie(home.cookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         challenge(observer, home).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TARGET_UNAVAILABLE"));
 
         long snapped = jdbc.queryForObject("""

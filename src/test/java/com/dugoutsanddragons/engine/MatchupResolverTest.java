@@ -49,4 +49,45 @@ class MatchupResolverTest {
         assertThat(result.pitch().row()).isEqualTo(1);
         assertThat(result.pitch().column()).isEqualTo(3);
     }
+
+    @Test
+    void pitchAndZonePredictionsAdjustSwingScoreAndEvBonus() {
+        var fixture = GameEngineTest.fixture();
+        var stadium = (StadiumPayload) fixture.stadium().payload();
+        var attack = (PlayPayload) fixture.basicPlays().getFirst().payload();
+        var swing = new PlayPayload(PlayPayload.Side.OFFENSE, PlayPayload.Tier.BASIC,
+                "CONTACT_SWING", 0, 0, 13, 0, 0, null);
+        var pitcher = fixture.home().pitcher();
+        var batter = fixture.away().lineup().getFirst();
+        var fastball = fixture.home().arsenal().getFirst();
+        var slider = new Card(22L, CardType.PITCH, CardRarity.COMMON, CardOrigin.CURATED, null, null,
+                "Slider", 1, null, new PitchPayload(PitchPayload.PitchClass.BREAKING, 85, 2500,
+                        -10, -2, 5, PitchPayload.PrimaryStat.DEX, 2, 0, List.of()));
+        var heartPitch = new PendingPitch(fastball.id(), 30, PitchPayload.PitchClass.FASTBALL, 95, 2300,
+                10, PendingPitch.Zone.HEART, 2, 2, 10, 10, 0, 0);
+
+        var baseline = new MatchupResolver(new FixedDiceRoller().integers(9, 14)).resolveSwing(
+                batter, pitcher, fastball, swing, attack, heartPitch, stadium,
+                new MatchupResolver.SwingContext(0, 0, false, false, null, null, false));
+        var bothCorrect = new MatchupResolver(new FixedDiceRoller().integers(9, 14)).resolveSwing(
+                batter, pitcher, fastball, swing, attack, heartPitch, stadium,
+                new MatchupResolver.SwingContext(0, 0, false, false, null, null, false,
+                        PitchPrediction.FASTBALL, 2, 2));
+        var bothWrong = new MatchupResolver(new FixedDiceRoller().integers(9, 14)).resolveSwing(
+                batter, pitcher, fastball, swing, attack, heartPitch, stadium,
+                new MatchupResolver.SwingContext(0, 0, false, false, null, null, false,
+                        PitchPrediction.OFFSPEED, 1, 1));
+        var offspeedOnBreaking = new MatchupResolver(new FixedDiceRoller().integers(9, 14)).resolveSwing(
+                batter, pitcher, slider, swing, attack,
+                new PendingPitch(slider.id(), 30, PitchPayload.PitchClass.BREAKING, 85, 2500,
+                        10, PendingPitch.Zone.HEART, 2, 2, 10, 10, 0, 0),
+                stadium, new MatchupResolver.SwingContext(0, 0, false, false, null, null, false,
+                        PitchPrediction.OFFSPEED, null, null));
+
+        assertThat(bothCorrect.swingScore()).isEqualTo(baseline.swingScore() + 6);
+        assertThat(bothCorrect.contact().traitEvBonus()).isEqualTo(4.0);
+        assertThat(bothWrong.swingScore()).isEqualTo(baseline.swingScore() - 3);
+        assertThat(offspeedOnBreaking.swingScore()).isEqualTo(baseline.swingScore() + 3);
+        assertThat(offspeedOnBreaking.contact().traitEvBonus()).isEqualTo(2.0);
+    }
 }

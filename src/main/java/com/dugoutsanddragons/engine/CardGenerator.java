@@ -158,7 +158,6 @@ public final class CardGenerator {
             case STEAL -> 13;
             case HIT_AND_RUN -> 8;
             case BUNT -> -8;
-            case AMBUSH_FASTBALL -> 18;
             default -> 0;
         };
         int command = switch (rule) {
