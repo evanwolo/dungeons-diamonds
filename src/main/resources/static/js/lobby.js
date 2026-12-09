@@ -52,42 +52,71 @@ export function startLobby() {
     }
 
     function renderPlayers(onlinePlayers) {
-        players.replaceChildren(...onlinePlayers.map(player => {
-            const item = listItem(player.username);
-            if (player.username !== username) {
-                item.append(' ', action('Challenge', async () => {
-                    await apiRequest('POST', '/api/lobby/challenges', { challengedUserId: player.userId });
-                    if (active) challengeStatus.textContent = 'Challenge sent to ' + player.username + '.';
-                    await hydrate();
-                }));
-            }
-            return item;
-        }));
+        players.replaceChildren(
+            ...onlinePlayers.map((player) => {
+                const item = listItem(player.username);
+                if (player.username !== username) {
+                    item.append(
+                        ' ',
+                        action('Challenge', async () => {
+                            await apiRequest('POST', '/api/lobby/challenges', {
+                                challengedUserId: player.userId
+                            });
+                            if (active)
+                                challengeStatus.textContent =
+                                    'Challenge sent to ' +
+                                    player.username +
+                                    '.';
+                            await hydrate();
+                        })
+                    );
+                }
+                return item;
+            })
+        );
     }
 
     function renderChallenges(pending) {
-        challenges.replaceChildren(...pending.map(challenge => {
-            const incoming = challenge.challengedUsername === username;
-            const item = listItem(incoming ? 'From ' + challenge.challengerUsername
-                : 'To ' + challenge.challengedUsername);
-            if (incoming) {
-                async function respond(choice) {
-                    const result = await apiRequest('POST',
-                        '/api/lobby/challenges/' + challenge.challengeId + '/respond', { action: choice });
-                    if (!active) return;
-                    if (result.gameId != null) gameStarted(result.gameId);
-                    else await hydrate();
+        challenges.replaceChildren(
+            ...pending.map((challenge) => {
+                const incoming = challenge.challengedUsername === username;
+                const item = listItem(
+                    incoming
+                        ? 'From ' + challenge.challengerUsername
+                        : 'To ' + challenge.challengedUsername
+                );
+                if (incoming) {
+                    async function respond(choice) {
+                        const result = await apiRequest(
+                            'POST',
+                            '/api/lobby/challenges/' +
+                                challenge.challengeId +
+                                '/respond',
+                            { action: choice }
+                        );
+                        if (!active) return;
+                        if (result.gameId != null) gameStarted(result.gameId);
+                        else await hydrate();
+                    }
+                    item.append(
+                        ' ',
+                        action('Accept', () => respond('ACCEPT')),
+                        ' ',
+                        action('Decline', () => respond('DECLINE'))
+                    );
                 }
-                item.append(' ', action('Accept', () => respond('ACCEPT')),
-                    ' ', action('Decline', () => respond('DECLINE')));
-            }
-            return item;
-        }));
+                return item;
+            })
+        );
     }
 
     function renderChat() {
         const ordered = [...messages.values()].sort((a, b) => a.id - b.id);
-        chat.replaceChildren(...ordered.slice(-50).map(entry => listItem(entry.username + ': ' + entry.message)));
+        chat.replaceChildren(
+            ...ordered
+                .slice(-50)
+                .map((entry) => listItem(entry.username + ': ' + entry.message))
+        );
         for (const entry of ordered.slice(0, -50)) messages.delete(entry.id);
     }
 
@@ -102,7 +131,8 @@ export function startLobby() {
             for (const entry of state.recentChat) messages.set(entry.id, entry);
             renderChat();
         } catch (error) {
-            if (active && connected && version === requestVersion) challengeStatus.textContent = error.message;
+            if (active && connected && version === requestVersion)
+                challengeStatus.textContent = error.message;
         }
     }
 
@@ -115,41 +145,50 @@ export function startLobby() {
     setConnected(false, 'Connecting to the lobby…');
     const connection = connect();
     connection.on('open', () => connection.send('JOIN_LOBBY'));
-    connection.on('close', reconnecting => {
+    connection.on('close', (reconnecting) => {
         players.replaceChildren();
         challenges.replaceChildren();
         challengeStatus.textContent = '';
         requestVersion++;
-        setConnected(false, reconnecting ? 'Reconnecting to the lobby…' : 'Lobby connection ended. Reload to reconnect.');
+        setConnected(
+            false,
+            reconnecting
+                ? 'Reconnecting to the lobby…'
+                : 'Lobby connection ended. Reload to reconnect.'
+        );
     });
     connection.on('PRESENCE_UPDATE', ({ onlinePlayers }) => {
         renderPlayers(onlinePlayers);
         setConnected(true, '');
         hydrate();
     });
-    connection.on('CHAT_MESSAGE', entry => {
+    connection.on('CHAT_MESSAGE', (entry) => {
         messages.set(entry.id, entry);
         renderChat();
     });
     connection.on('CHALLENGE_RECEIVED', hydrate);
     connection.on('CHALLENGE_DECLINED', ({ challengedUsername }) => {
-        challengeStatus.textContent = challengedUsername + ' declined your challenge.';
+        challengeStatus.textContent =
+            challengedUsername + ' declined your challenge.';
         hydrate();
     });
     connection.on('GAME_STARTED', ({ gameId }) => gameStarted(gameId));
-    connection.on('WS_ERROR', error => {
-        if (error.code === 'ROOM_ACCESS_DENIED') setConnected(false, error.message);
+    connection.on('WS_ERROR', (error) => {
+        if (error.code === 'ROOM_ACCESS_DENIED')
+            setConnected(false, error.message);
         else status.textContent = error.message;
     });
 
-    form.onsubmit = event => {
+    form.onsubmit = (event) => {
         event.preventDefault();
         const text = message.value;
         if (!text.trim() || [...text].length > 500) {
             status.textContent = 'Enter a message of 1–500 characters.';
             return;
         }
-        if (connection.send('CHAT_SEND', { roomType: 'LOBBY', message: text })) {
+        if (
+            connection.send('CHAT_SEND', { roomType: 'LOBBY', message: text })
+        ) {
             message.value = '';
             status.textContent = '';
         }

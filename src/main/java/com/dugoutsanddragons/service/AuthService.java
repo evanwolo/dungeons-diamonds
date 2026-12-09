@@ -9,16 +9,18 @@ import com.dugoutsanddragons.model.Session;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.repository.SessionRepository;
 import com.dugoutsanddragons.repository.UserRepository;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.Map;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -31,8 +33,12 @@ public class AuthService {
     private final String dummyPasswordHash = passwordEncoder.encode("unused-login-placeholder");
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public AuthService(UserRepository userRepository, SessionRepository sessionRepository, NonceService nonceService,
-                       AppProperties properties, LoadoutService loadouts) {
+    public AuthService(
+            UserRepository userRepository,
+            SessionRepository sessionRepository,
+            NonceService nonceService,
+            AppProperties properties,
+            LoadoutService loadouts) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.nonceService = nonceService;
@@ -52,7 +58,9 @@ public class AuthService {
         }
         long userId;
         try {
-            userId = userRepository.insert(request.username(), passwordEncoder.encode(request.password()));
+            userId =
+                    userRepository.insert(
+                            request.username(), passwordEncoder.encode(request.password()));
         } catch (DuplicateKeyException exception) {
             throw new UsernameTakenException();
         }
@@ -62,8 +70,11 @@ public class AuthService {
 
     @Transactional
     public LoginResult login(AuthDtos.LoginRequest request, String ipAddress, String userAgent) {
-        UserRepository.StoredUser stored = userRepository.findByUsername(request.username()).orElse(null);
-        if (!passwordEncoder.matches(request.password(), stored == null ? dummyPasswordHash : stored.passwordHash())
+        UserRepository.StoredUser stored =
+                userRepository.findByUsername(request.username()).orElse(null);
+        if (!passwordEncoder.matches(
+                        request.password(),
+                        stored == null ? dummyPasswordHash : stored.passwordHash())
                 || stored == null) {
             throw new InvalidCredentialsException();
         }
@@ -72,7 +83,13 @@ public class AuthService {
         secureRandom.nextBytes(bytes);
         String token = HexFormat.of().formatHex(bytes);
         Instant expiresAt = Instant.now().plus(properties.sessionTtlHours(), ChronoUnit.HOURS);
-        sessionRepository.insert(new Session(token, stored.user().id(), bounded(ipAddress, 64), bounded(userAgent, 512), expiresAt));
+        sessionRepository.insert(
+                new Session(
+                        token,
+                        stored.user().id(),
+                        bounded(ipAddress, 64),
+                        bounded(userAgent, 512),
+                        expiresAt));
         return new LoginResult(stored.user(), token, expiresAt);
     }
 
@@ -80,7 +97,10 @@ public class AuthService {
         if (token == null || token.isBlank()) {
             throw new UnauthorizedException();
         }
-        Session session = sessionRepository.findValid(token, Instant.now()).orElseThrow(UnauthorizedException::new);
+        Session session =
+                sessionRepository
+                        .findValid(token, Instant.now())
+                        .orElseThrow(UnauthorizedException::new);
         return userRepository.findById(session.userId()).orElseThrow(UnauthorizedException::new);
     }
 
@@ -103,6 +123,5 @@ public class AuthService {
         return value == null ? "" : value.substring(0, Math.min(value.length(), maxLength));
     }
 
-    public record LoginResult(User user, String token, Instant expiresAt) {
-    }
+    public record LoginResult(User user, String token, Instant expiresAt) {}
 }

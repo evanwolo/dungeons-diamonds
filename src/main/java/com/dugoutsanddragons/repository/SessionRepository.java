@@ -1,6 +1,12 @@
 package com.dugoutsanddragons.repository;
 
 import com.dugoutsanddragons.model.Session;
+
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,10 +19,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
 
 @Repository
 public class SessionRepository {
@@ -27,14 +29,30 @@ public class SessionRepository {
     }
 
     public void insert(Session session) {
-        jdbcTemplate.update("INSERT INTO sessions (token, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
-                storageKey(session.token()), session.userId(), session.ipAddress(), session.userAgent(), session.expiresAt());
+        jdbcTemplate.update(
+                "INSERT INTO sessions (token, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
+                storageKey(session.token()),
+                session.userId(),
+                session.ipAddress(),
+                session.userAgent(),
+                session.expiresAt());
     }
 
     public Optional<Session> findValid(String token, Instant now) {
-        return jdbcTemplate.query("SELECT token, user_id, ip_address, user_agent, expires_at FROM sessions WHERE token = ? AND expires_at > ?",
-                rs -> rs.next() ? Optional.of(new Session(rs.getString("token"), rs.getLong("user_id"), rs.getString("ip_address"),
-                        rs.getString("user_agent"), rs.getTimestamp("expires_at").toInstant())) : Optional.empty(), storageKey(token), now);
+        return jdbcTemplate.query(
+                "SELECT token, user_id, ip_address, user_agent, expires_at FROM sessions WHERE token = ? AND expires_at > ?",
+                rs ->
+                        rs.next()
+                                ? Optional.of(
+                                        new Session(
+                                                rs.getString("token"),
+                                                rs.getLong("user_id"),
+                                                rs.getString("ip_address"),
+                                                rs.getString("user_agent"),
+                                                rs.getTimestamp("expires_at").toInstant()))
+                                : Optional.empty(),
+                storageKey(token),
+                now);
     }
 
     public Map<String, Long> findValidUserIds(Collection<String> tokens, Instant now) {
@@ -58,7 +76,9 @@ public class SessionRepository {
                 args[i + 1] = chunk.get(i);
             }
             jdbcTemplate.query(
-                    "SELECT token, user_id FROM sessions WHERE expires_at > ? AND token IN (" + placeholders + ")",
+                    "SELECT token, user_id FROM sessions WHERE expires_at > ? AND token IN ("
+                            + placeholders
+                            + ")",
                     rs -> {
                         String rawToken = keyToToken.get(rs.getString("token"));
                         if (rawToken != null) {
@@ -82,10 +102,17 @@ public class SessionRepository {
     public void migrateLegacyTokens() {
         purgeExpired(Instant.now());
         while (true) {
-            var legacy = jdbcTemplate.queryForList(
-                    "SELECT token FROM sessions WHERE token NOT LIKE '!%' LIMIT 256", String.class);
+            var legacy =
+                    jdbcTemplate.queryForList(
+                            "SELECT token FROM sessions WHERE token NOT LIKE ? LIMIT ?",
+                            String.class,
+                            "!%",
+                            256);
             if (legacy.isEmpty()) return;
-            jdbcTemplate.batchUpdate("UPDATE sessions SET token = ? WHERE token = ?", legacy, legacy.size(),
+            jdbcTemplate.batchUpdate(
+                    "UPDATE sessions SET token = ? WHERE token = ?",
+                    legacy,
+                    legacy.size(),
                     (statement, token) -> {
                         statement.setString(1, storageKey(token));
                         statement.setString(2, token);
@@ -95,7 +122,9 @@ public class SessionRepository {
 
     private static String storageKey(String token) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            byte[] digest =
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(token.getBytes(StandardCharsets.UTF_8));
             // Hex avoids case-folding collisions under the existing MySQL collation.
             return "!" + HexFormat.of().formatHex(digest).substring(0, 63);
         } catch (NoSuchAlgorithmException impossible) {

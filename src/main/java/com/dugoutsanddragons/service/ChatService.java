@@ -5,9 +5,11 @@ import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.repository.ChatRepository;
 import com.dugoutsanddragons.repository.GameRepository;
 import com.dugoutsanddragons.repository.LoadoutRepository;
-import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 public class ChatService {
@@ -17,7 +19,11 @@ public class ChatService {
 
     private final GameService matches;
 
-    public ChatService(ChatRepository chat, GameRepository games, LoadoutRepository users, GameService matches) {
+    public ChatService(
+            ChatRepository chat,
+            GameRepository games,
+            LoadoutRepository users,
+            GameService matches) {
         this.matches = matches;
         this.chat = chat;
         this.games = games;
@@ -30,7 +36,9 @@ public class ChatService {
 
     @Transactional
     public ChatMessage sendLobbyMessage(User author, String message) {
-        if (author.activeGameId() != null || !users.lockUser(author.id()) || games.hasActiveGame(author.id())) {
+        if (author.activeGameId() != null
+                || !users.lockUser(author.id())
+                || games.hasActiveGame(author.id())) {
             throw new LobbyAccessDeniedException();
         }
         validate(message);
@@ -50,7 +58,9 @@ public class ChatService {
     }
 
     private static void validate(String message) {
-        if (message == null || message.isBlank() || message.codePointCount(0, message.length()) > 500) {
+        if (message == null
+                || message.isBlank()
+                || message.codePointCount(0, message.length()) > 500) {
             throw new IllegalArgumentException("Enter a message of 1–500 characters.");
         }
     }

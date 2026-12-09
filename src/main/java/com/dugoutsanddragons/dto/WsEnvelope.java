@@ -1,4 +1,3 @@
 package com.dugoutsanddragons.dto;
 
-public record WsEnvelope<T>(String type, T payload) {
-}
+public record WsEnvelope<T>(String type, T payload) {}

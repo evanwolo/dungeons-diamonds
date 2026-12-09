@@ -3,11 +3,13 @@ package com.dugoutsanddragons.websocket;
 import com.dugoutsanddragons.dto.LobbyDtos.OnlinePlayer;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.LobbyService.LobbyPresence;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.WebSocketSession;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
-import org.springframework.web.socket.WebSocketSession;
 
 @Component
 public class PresenceRegistry implements LobbyPresence {
@@ -22,14 +24,19 @@ public class PresenceRegistry implements LobbyPresence {
     }
 
     private WebSocketSession join(User user, WebSocketSession session, Long gameId) {
-        var previous = connected.put(user.id(),
-                new PlayerPresence(new OnlinePlayer(user.id(), user.username()), session, gameId));
+        var previous =
+                connected.put(
+                        user.id(),
+                        new PlayerPresence(
+                                new OnlinePlayer(user.id(), user.username()), session, gameId));
         return previous == null || previous.session() == session ? null : previous.session();
     }
 
     public boolean remove(long userId, WebSocketSession session) {
         var current = connected.get(userId);
-        return current != null && current.session() == session && connected.remove(userId, current)
+        return current != null
+                && current.session() == session
+                && connected.remove(userId, current)
                 && current.gameId() == null;
     }
 
@@ -39,7 +46,8 @@ public class PresenceRegistry implements LobbyPresence {
     }
 
     public List<PlayerPresence> snapshot() {
-        return connected.values().stream().filter(entry -> entry.gameId() == null && entry.session().isOpen())
+        return connected.values().stream()
+                .filter(entry -> entry.gameId() == null && entry.session().isOpen())
                 .sorted(Comparator.comparingLong(presence -> presence.player().userId()))
                 .toList();
     }
@@ -60,15 +68,21 @@ public class PresenceRegistry implements LobbyPresence {
     }
 
     public PlayerPresence moveToGame(long userId, long gameId) {
-        return connected.computeIfPresent(userId,
-                (ignored, current) -> new PlayerPresence(current.player(), current.session(), gameId));
+        return connected.computeIfPresent(
+                userId,
+                (ignored, current) ->
+                        new PlayerPresence(current.player(), current.session(), gameId));
     }
 
     public List<PlayerPresence> gameMembers(long gameId) {
-        return connected.values().stream().filter(entry -> entry.gameId() != null
-                && entry.gameId() == gameId && entry.session().isOpen()).toList();
+        return connected.values().stream()
+                .filter(
+                        entry ->
+                                entry.gameId() != null
+                                        && entry.gameId() == gameId
+                                        && entry.session().isOpen())
+                .toList();
     }
 
-    public record PlayerPresence(OnlinePlayer player, WebSocketSession session, Long gameId) {
-    }
+    public record PlayerPresence(OnlinePlayer player, WebSocketSession session, Long gameId) {}
 }

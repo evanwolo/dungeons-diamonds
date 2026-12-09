@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.dugoutsanddragons.model.BatterPayload.Handedness;
 import com.dugoutsanddragons.model.PlayPayload;
 import com.dugoutsanddragons.model.StadiumPayload;
+
 import org.junit.jupiter.api.Test;
 
 class BattedBallPhysicsTest {
@@ -38,8 +39,24 @@ class BattedBallPhysicsTest {
     }
 
     static StadiumPayload stadium(double wind, int direction) {
-        return new StadiumPayload(330, 375, 405, 375, 330, 10, 10, 10,
-                1, wind, direction, StadiumPayload.SurfaceType.NATURAL_GRASS, 1, 1, 0, 0, "ironworks");
+        return new StadiumPayload(
+                330,
+                375,
+                405,
+                375,
+                330,
+                10,
+                10,
+                10,
+                1,
+                wind,
+                direction,
+                StadiumPayload.SurfaceType.NATURAL_GRASS,
+                1,
+                1,
+                0,
+                0,
+                "ironworks");
     }
 
     private BattedBallPhysics physics() {
@@ -47,9 +64,18 @@ class BattedBallPhysicsTest {
     }
 
     private BattedBallPhysics.Contact contact(double bias, PlayPayload.SpecialRule rule) {
-        var play = new PlayPayload(PlayPayload.Side.OFFENSE, PlayPayload.Tier.BASIC, "CONTACT_SWING",
-                0, 0, bias, 0, 0, rule);
-        return new BattedBallPhysics.Contact(90, 2100, 1, 8, false, 0, Handedness.R, 3,
-                play, 0, 0, false, true);
+        var play =
+                new PlayPayload(
+                        PlayPayload.Side.OFFENSE,
+                        PlayPayload.Tier.BASIC,
+                        "CONTACT_SWING",
+                        0,
+                        0,
+                        bias,
+                        0,
+                        0,
+                        rule);
+        return new BattedBallPhysics.Contact(
+                90, 2100, 1, 8, false, 0, Handedness.R, 3, play, 0, 0, false, true);
     }
 }

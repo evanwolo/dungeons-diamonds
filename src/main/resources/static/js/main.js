@@ -4,7 +4,7 @@ import { startLobby, stopLobby } from './lobby.js';
 import { startLoadout, stopLoadout } from './loadout.js';
 import { startGame, stopGame } from './game.js';
 
-onViewChange(view => {
+onViewChange((view) => {
     if (view !== 'view-game') stopGame();
     if (view === 'view-lobby') {
         startLobby();
@@ -13,7 +13,8 @@ onViewChange(view => {
         stopLobby();
         stopLoadout();
     }
-    if (view === 'view-game') startGame(document.querySelector('#view-game').dataset.gameId);
+    if (view === 'view-game')
+        startGame(document.querySelector('#view-game').dataset.gameId);
 });
 for (const key of ['players', 'challenges']) {
     const tab = document.querySelector('#lobby-tab-' + key);

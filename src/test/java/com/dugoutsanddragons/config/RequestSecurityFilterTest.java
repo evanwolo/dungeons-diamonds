@@ -4,13 +4,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.servlet.FilterChain;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+
 import tools.jackson.databind.ObjectMapper;
 
 class RequestSecurityFilterTest {
     private static final FilterChain PASS_THROUGH = (req, res) -> {};
+
+    @Test
+    void publicAuthQuotaDoesNotBlockLoginOrLogout() throws Exception {
+        var budget = new RequestBudget();
+        var filter =
+                new RequestSecurityFilter(
+                        budget, new ClientIpResolver(""), new ObjectMapper(), "", false, "");
+        for (int i = 0; i < 300; i++) {
+            assertThat(budget.allowRequest("/api/auth/nonce", 300, "fixture:" + i, 30)).isTrue();
+        }
+        assertThat(dispatch(filter, "198.51.100.20", null).getStatus()).isEqualTo(429);
+        for (String path :
+                new String[] {"/api/auth/login", "/api/auth/register", "/api/auth/logout"}) {
+            var response = new MockHttpServletResponse();
+            filter.doFilter(new MockHttpServletRequest("POST", path), response, PASS_THROUGH);
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+    }
 
     @Test
     void ignoresForwardedHeadersUnlessImmediatePeerIsTrustedProxy() {
@@ -34,13 +54,14 @@ class RequestSecurityFilterTest {
 
     @Test
     void separatesRateLimitBudgetsForIndependentClientsBehindTrustedProxy() throws Exception {
-        var filter = new RequestSecurityFilter(
-                new RequestBudget(),
-                new ClientIpResolver("127.0.0.1"),
-                new ObjectMapper(),
-                "",
-                false,
-                "");
+        var filter =
+                new RequestSecurityFilter(
+                        new RequestBudget(),
+                        new ClientIpResolver("127.0.0.1"),
+                        new ObjectMapper(),
+                        "",
+                        false,
+                        "");
 
         for (int i = 0; i < 30; i++) {
             var res = dispatch(filter, "127.0.0.1", "198.51.100.10");
@@ -52,13 +73,14 @@ class RequestSecurityFilterTest {
 
     @Test
     void preventsSpoofedForwardedHeadersFromBypassingRateLimit() throws Exception {
-        var filter = new RequestSecurityFilter(
-                new RequestBudget(),
-                new ClientIpResolver("127.0.0.1"),
-                new ObjectMapper(),
-                "",
-                false,
-                "");
+        var filter =
+                new RequestSecurityFilter(
+                        new RequestBudget(),
+                        new ClientIpResolver("127.0.0.1"),
+                        new ObjectMapper(),
+                        "",
+                        false,
+                        "");
 
         for (int i = 0; i < 30; i++) {
             var res = dispatch(filter, "198.51.100.20", "198.51.100." + (100 + i));
@@ -69,28 +91,31 @@ class RequestSecurityFilterTest {
 
     @Test
     void enforcesMysqlVerifyIdentityWhenSecureCookiesEnabled() {
-        assertThatThrownBy(() -> new RequestSecurityFilter(
-                new RequestBudget(),
-                new ClientIpResolver(""),
-                new ObjectMapper(),
-                "https://dugouts.example",
-                true,
-                "jdbc:mysql://db:3306/dugouts_and_dragons?sslMode=REQUIRED&serverTimezone=UTC"))
+        assertThatThrownBy(
+                        () ->
+                                new RequestSecurityFilter(
+                                        new RequestBudget(),
+                                        new ClientIpResolver(""),
+                                        new ObjectMapper(),
+                                        "https://dugouts.example",
+                                        true,
+                                        "jdbc:mysql://db:3306/dugouts_and_dragons?sslMode=REQUIRED&serverTimezone=UTC"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("VERIFY_IDENTITY");
 
-        var valid = new RequestSecurityFilter(
-                new RequestBudget(),
-                new ClientIpResolver(""),
-                new ObjectMapper(),
-                "https://dugouts.example",
-                true,
-                "jdbc:mysql://db:3306/dugouts_and_dragons?sslMode=VERIFY_IDENTITY&serverTimezone=UTC");
+        var valid =
+                new RequestSecurityFilter(
+                        new RequestBudget(),
+                        new ClientIpResolver(""),
+                        new ObjectMapper(),
+                        "https://dugouts.example",
+                        true,
+                        "jdbc:mysql://db:3306/dugouts_and_dragons?sslMode=VERIFY_IDENTITY&serverTimezone=UTC");
         assertThat(valid).isNotNull();
     }
 
-    private static MockHttpServletResponse dispatch(RequestSecurityFilter filter, String remoteAddr, String forwardedFor)
-            throws Exception {
+    private static MockHttpServletResponse dispatch(
+            RequestSecurityFilter filter, String remoteAddr, String forwardedFor) throws Exception {
         var req = new MockHttpServletRequest("GET", "/api/auth/nonce");
         req.setRemoteAddr(remoteAddr);
         if (forwardedFor != null) {

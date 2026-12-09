@@ -1,3 +1,6 @@
 package com.dugoutsanddragons.model;
 
-public enum CardOrigin { CURATED, PROCEDURAL }
+public enum CardOrigin {
+    CURATED,
+    PROCEDURAL
+}

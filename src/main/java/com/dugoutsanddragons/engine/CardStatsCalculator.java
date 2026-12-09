@@ -3,23 +3,36 @@ package com.dugoutsanddragons.engine;
 import com.dugoutsanddragons.model.BatterPayload;
 import com.dugoutsanddragons.model.EquipmentPayload;
 import com.dugoutsanddragons.model.PitcherPayload;
+
 import java.util.List;
 
 public final class CardStatsCalculator {
-    public record Stats(int str, int dex, int con, int intStat, int wis, int cha) {
-    }
+    public record Stats(int str, int dex, int con, int intStat, int wis, int cha) {}
 
-    public record Fatigue(int penalty, double velocityDropMph) {
-    }
+    public record Fatigue(int penalty, double velocityDropMph) {}
 
     public Stats effectiveStats(BatterPayload batter, List<EquipmentPayload> equipment) {
-        return addBonuses(new Stats(batter.str(), batter.dex(), batter.con(), batter.intStat(),
-                batter.wis(), batter.cha()), equipment);
+        return addBonuses(
+                new Stats(
+                        batter.str(),
+                        batter.dex(),
+                        batter.con(),
+                        batter.intStat(),
+                        batter.wis(),
+                        batter.cha()),
+                equipment);
     }
 
     public Stats effectiveStats(PitcherPayload pitcher, List<EquipmentPayload> equipment) {
-        return addBonuses(new Stats(pitcher.str(), pitcher.dex(), pitcher.con(), pitcher.intStat(),
-                pitcher.wis(), pitcher.cha()), equipment);
+        return addBonuses(
+                new Stats(
+                        pitcher.str(),
+                        pitcher.dex(),
+                        pitcher.con(),
+                        pitcher.intStat(),
+                        pitcher.wis(),
+                        pitcher.cha()),
+                equipment);
     }
 
     public static int modifier(int effectiveStat) {

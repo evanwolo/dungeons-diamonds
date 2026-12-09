@@ -18,7 +18,7 @@ export function clearApiError() {
 }
 
 export function showView(viewId) {
-    document.querySelectorAll('.view').forEach(view => {
+    document.querySelectorAll('.view').forEach((view) => {
         view.hidden = view.id !== viewId;
     });
     document.querySelector('#session-bar').hidden = viewId === 'view-auth';
@@ -46,9 +46,13 @@ export async function apiRequest(method, path, body) {
     try {
         response = await fetch(path, options);
     } catch {
-        const error = Object.assign(new Error('Unable to reach the server. Please try again.'), {
-            code: 'NETWORK_ERROR', status: 0
-        });
+        const error = Object.assign(
+            new Error('Unable to reach the server. Please try again.'),
+            {
+                code: 'NETWORK_ERROR',
+                status: 0
+            }
+        );
         showApiError(error.message);
         throw error;
     }
@@ -57,14 +61,23 @@ export async function apiRequest(method, path, body) {
     }
 
     if (!response.ok) {
-        let error = { code: 'REQUEST_FAILED', message: `Request failed (${response.status}).` };
+        let error = {
+            code: 'REQUEST_FAILED',
+            message: `Request failed (${response.status}).`
+        };
         try {
             const payload = await response.json();
             if (typeof payload?.code === 'string') error.code = payload.code;
-            if (typeof payload?.message === 'string' && payload.message) error.message = payload.message;
-        } catch { /* Keep the default envelope. */ }
+            if (typeof payload?.message === 'string' && payload.message)
+                error.message = payload.message;
+        } catch {
+            /* Keep the default envelope. */
+        }
         showApiError(error.message);
-        throw Object.assign(new Error(error.message), { code: error.code, status: response.status });
+        throw Object.assign(new Error(error.message), {
+            code: error.code,
+            status: response.status
+        });
     }
 
     if (response.status === 204) return null;

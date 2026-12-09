@@ -18,46 +18,71 @@ public final class BattedBallPhysics {
         this.dice = dice;
     }
 
-    public record Contact(double pitchVelocityMph, int pitchSpinRpm, int zoneRow,
-                          double verticalBreakIn, boolean bottomFallsOut, int batterStrengthMod,
-                          Handedness handedness, int margin, PlayPayload play, double equipmentEvBonus,
-                          double traitEvBonus, boolean sweetSpot, boolean gapPower) {
-    }
+    public record Contact(
+            double pitchVelocityMph,
+            int pitchSpinRpm,
+            int zoneRow,
+            double verticalBreakIn,
+            boolean bottomFallsOut,
+            int batterStrengthMod,
+            Handedness handedness,
+            int margin,
+            PlayPayload play,
+            double equipmentEvBonus,
+            double traitEvBonus,
+            boolean sweetSpot,
+            boolean gapPower) {}
 
     public BattedBallTelemetry simulate(Contact contact, StadiumPayload stadium) {
         var play = contact.play();
-        double rawEv = 68 + 0.18 * contact.pitchVelocityMph() + 2.4 * contact.batterStrengthMod()
-                + 1.4 * contact.margin() + play.evModMph() + contact.equipmentEvBonus()
-                + contact.traitEvBonus() + (dice.nextDouble() * 6 - 3);
+        double rawEv =
+                68
+                        + 0.18 * contact.pitchVelocityMph()
+                        + 2.4 * contact.batterStrengthMod()
+                        + 1.4 * contact.margin()
+                        + play.evModMph()
+                        + contact.equipmentEvBonus()
+                        + contact.traitEvBonus()
+                        + (dice.nextDouble() * 6 - 3);
         if (contact.sweetSpot() && contact.margin() >= 5) {
             rawEv += 2;
         }
-        double exitVelocity = play.specialRule() == PlayPayload.SpecialRule.BUNT
-                ? Math.clamp(rawEv * 0.45, 30, 48)
-                : Math.clamp(rawEv, 50, 118);
+        double exitVelocity =
+                play.specialRule() == PlayPayload.SpecialRule.BUNT
+                        ? Math.clamp(rawEv * 0.45, 30, 48)
+                        : Math.clamp(rawEv, 50, 118);
 
         double heightShift = contact.zoneRow() <= 1 ? 6 : contact.zoneRow() >= 3 ? -7 : 0;
         double breakShift = contact.verticalBreakIn() * 0.25 + (contact.bottomFallsOut() ? -10 : 0);
         double sigma = Math.max(5, 16 - 1.3 * contact.margin());
-        double launch = Math.clamp(play.laBiasDeg() + heightShift + breakShift
-                + dice.nextGaussian() * sigma, -25, 75);
+        double launch =
+                Math.clamp(
+                        play.laBiasDeg() + heightShift + breakShift + dice.nextGaussian() * sigma,
+                        -25,
+                        75);
         if (launch >= 10 && launch < 25 && contact.gapPower()) {
             exitVelocity = Math.clamp(exitVelocity + 1.5, 50, 118);
         }
 
-        double pullBias = switch (contact.handedness()) {
-            case R -> -10;
-            case L -> 10;
-            case S -> 0;
-        };
+        double pullBias =
+                switch (contact.handedness()) {
+                    case R -> -10;
+                    case L -> 10;
+                    case S -> 0;
+                };
         double spray = Math.clamp(pullBias + dice.nextGaussian() * 18, -45, 45);
-        int spin = (int) Math.round(Math.clamp(1200 + 35 * launch + 0.15 * contact.pitchSpinRpm(),
-                -1500, 3500));
+        int spin =
+                (int)
+                        Math.round(
+                                Math.clamp(
+                                        1200 + 35 * launch + 0.15 * contact.pitchSpinRpm(),
+                                        -1500,
+                                        3500));
         return integrate(exitVelocity, launch, spray, spin, stadium);
     }
 
-    private BattedBallTelemetry integrate(double exitVelocity, double launch, double spray,
-                                           int spin, StadiumPayload stadium) {
+    private BattedBallTelemetry integrate(
+            double exitVelocity, double launch, double spray, int spin, StadiumPayload stadium) {
         double launchRadians = Math.toRadians(launch);
         double sprayRadians = Math.toRadians(spray);
         double speed = exitVelocity * MPH_TO_FPS;
@@ -78,11 +103,14 @@ public final class BattedBallPhysics {
             double previousRadius = Math.hypot(x, y);
             double previousZ = z;
             double relativeX = vx - wx, relativeY = vy - wy;
-            double relativeSpeed = Math.sqrt(relativeX * relativeX + relativeY * relativeY + vz * vz);
+            double relativeSpeed =
+                    Math.sqrt(relativeX * relativeX + relativeY * relativeY + vz * vz);
             double scaledSpeed = stadium.airDensityFactor() * relativeSpeed;
             vx += (-K_DRAG * scaledSpeed * relativeX) * STEP_SECONDS;
             vy += (-K_DRAG * scaledSpeed * relativeY) * STEP_SECONDS;
-            vz += (-GRAVITY - K_DRAG * scaledSpeed * vz + K_LIFT * scaledSpeed * spin) * STEP_SECONDS;
+            vz +=
+                    (-GRAVITY - K_DRAG * scaledSpeed * vz + K_LIFT * scaledSpeed * spin)
+                            * STEP_SECONDS;
             x += vx * STEP_SECONDS;
             y += vy * STEP_SECONDS;
             z += vz * STEP_SECONDS;
@@ -91,7 +119,8 @@ public final class BattedBallPhysics {
 
             double radius = Math.hypot(x, y);
             if (!crossedWall && radius >= wallDistance) {
-                double fraction = (wallDistance - previousRadius) / Math.max(1e-9, radius - previousRadius);
+                double fraction =
+                        (wallDistance - previousRadius) / Math.max(1e-9, radius - previousRadius);
                 heightAtWall = Math.max(0, previousZ + fraction * (z - previousZ));
                 crossedWall = true;
             }
@@ -103,6 +132,7 @@ public final class BattedBallPhysics {
             x = roll * Math.sin(sprayRadians);
             y = roll * Math.cos(sprayRadians);
         }
-        return new BattedBallTelemetry(exitVelocity, launch, spray, spin, carry, time, apex, heightAtWall, x, y);
+        return new BattedBallTelemetry(
+                exitVelocity, launch, spray, spin, carry, time, apex, heightAtWall, x, y);
     }
 }

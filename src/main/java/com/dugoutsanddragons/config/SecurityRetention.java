@@ -3,11 +3,13 @@ package com.dugoutsanddragons.config;
 import com.dugoutsanddragons.repository.ChatRepository;
 import com.dugoutsanddragons.repository.NonceRepository;
 import com.dugoutsanddragons.repository.SessionRepository;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Configuration
 @EnableScheduling
@@ -16,7 +18,8 @@ public class SecurityRetention {
     private final NonceRepository nonces;
     private final ChatRepository chat;
 
-    public SecurityRetention(SessionRepository sessions, NonceRepository nonces, ChatRepository chat) {
+    public SecurityRetention(
+            SessionRepository sessions, NonceRepository nonces, ChatRepository chat) {
         this.sessions = sessions;
         this.nonces = nonces;
         this.chat = chat;

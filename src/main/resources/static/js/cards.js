@@ -1,4 +1,10 @@
-const spriteInk = { R: '#df6553', W: '#fff0ce', G: '#69b7a0', S: '#dda374', Y: '#f4c464' };
+const spriteInk = {
+    R: '#df6553',
+    W: '#fff0ce',
+    G: '#69b7a0',
+    S: '#dda374',
+    Y: '#f4c464'
+};
 
 export const cardSprites = {
     Batter: [
@@ -17,7 +23,7 @@ export const cardSprites = {
         '.......WW.WWW...',
         '......WW...WW...',
         '.....RRR...RRR..',
-        '.....WWW...WWWW.',
+        '.....WWW...WWWW.'
     ],
     Pitcher: [
         '........GGG.....',
@@ -35,7 +41,7 @@ export const cardSprites = {
         '....GG....WW....',
         '...GGG....WW....',
         '..........GG....',
-        '.........WWW....',
+        '.........WWW....'
     ],
     pitch: [
         '................',
@@ -50,7 +56,7 @@ export const cardSprites = {
         '....RRRRWSRWWRWS',
         '..YYY....WSRRWS.',
         '..........WSSS..',
-        '................',
+        '................'
     ],
     play: [
         '.......WW.......',
@@ -66,7 +72,7 @@ export const cardSprites = {
         '....G......G....',
         '.....G.Y..G.....',
         '......GWWG......',
-        '.......WW.......',
+        '.......WW.......'
     ],
     equipment: [
         '.............YY.',
@@ -82,7 +88,7 @@ export const cardSprites = {
         '.SSWWSSS........',
         '..SSSSS.........',
         '...SSS..........',
-        '................',
+        '................'
     ],
     stadium: [
         '..Y..........Y..',
@@ -98,8 +104,8 @@ export const cardSprites = {
         '....GG....GG....',
         '......GGGG......',
         '..RRRRRRRRRRRR..',
-        '................',
-    ],
+        '................'
+    ]
 };
 
 function el(tag, className, text) {
@@ -136,12 +142,18 @@ export function cardArt(kind) {
 
 export function spriteKindForCard(card) {
     switch (card?.cardType) {
-        case 'BATTER': return 'Batter';
-        case 'PITCHER': return 'Pitcher';
-        case 'PITCH': return 'pitch';
-        case 'EQUIPMENT': return 'equipment';
-        case 'STADIUM': return 'stadium';
-        default: return 'play';
+        case 'BATTER':
+            return 'Batter';
+        case 'PITCHER':
+            return 'Pitcher';
+        case 'PITCH':
+            return 'pitch';
+        case 'EQUIPMENT':
+            return 'equipment';
+        case 'STADIUM':
+            return 'stadium';
+        default:
+            return 'play';
     }
 }
 
@@ -185,8 +197,12 @@ function statCellsForCard(card) {
         case 'BATTER':
         case 'PITCHER':
             return [
-                ['STR', p.str ?? 0], ['DEX', p.dex ?? 0], ['CON', p.con ?? 0],
-                ['INT', p.intStat ?? 0], ['WIS', p.wis ?? 0], ['CHA', p.cha ?? 0]
+                ['STR', p.str ?? 0],
+                ['DEX', p.dex ?? 0],
+                ['CON', p.con ?? 0],
+                ['INT', p.intStat ?? 0],
+                ['WIS', p.wis ?? 0],
+                ['CHA', p.cha ?? 0]
             ];
         case 'PITCH':
             return [
@@ -194,8 +210,14 @@ function statCellsForCard(card) {
                 ['SPIN', `${p.baseSpinRpm ?? 0}`],
                 ['STA', `-${p.staminaCost ?? 0}`],
                 ['STAT', p.primaryStat ?? 'STR'],
-                ['STF', `${(p.stuffMod ?? 0) >= 0 ? '+' : ''}${p.stuffMod ?? 0}`],
-                ['CMD', `${(p.commandMod ?? 0) >= 0 ? '+' : ''}${p.commandMod ?? 0}`]
+                [
+                    'STF',
+                    `${(p.stuffMod ?? 0) >= 0 ? '+' : ''}${p.stuffMod ?? 0}`
+                ],
+                [
+                    'CMD',
+                    `${(p.commandMod ?? 0) >= 0 ? '+' : ''}${p.commandMod ?? 0}`
+                ]
             ];
         case 'EQUIPMENT': {
             const b = p.statBonuses ?? {};
@@ -210,17 +232,35 @@ function statCellsForCard(card) {
             if (p.contactBonus) cells.push(['HIT', `+${p.contactBonus}`]);
             if (p.commandBonus) cells.push(['CMD', `+${p.commandBonus}`]);
             if (p.spinBonusRpm) cells.push(['SPIN', `+${p.spinBonusRpm}`]);
-            if (p.staminaCostDelta) cells.push(['STA', `${p.staminaCostDelta}`]);
+            if (p.staminaCostDelta)
+                cells.push(['STA', `${p.staminaCostDelta}`]);
             if (!cells.length) cells.push(['GEAR', p.slotTarget ?? 'ANY']);
             return cells.slice(0, 6);
         }
         case 'PLAY': {
             const cells = [['SIDE', p.side === 'DEFENSE' ? 'DEF' : 'OFF']];
-            if (p.contactMod) cells.push(['HIT', `${p.contactMod > 0 ? '+' : ''}${p.contactMod}`]);
-            if (p.evModMph) cells.push(['EV', `${p.evModMph > 0 ? '+' : ''}${p.evModMph}`]);
-            if (p.laBiasDeg) cells.push(['LA', `${p.laBiasDeg > 0 ? '+' : ''}${Number(p.laBiasDeg).toFixed(0)}°`]);
-            if (p.commandMod) cells.push(['CMD', `${p.commandMod > 0 ? '+' : ''}${p.commandMod}`]);
-            if (p.stuffMod) cells.push(['STF', `${p.stuffMod > 0 ? '+' : ''}${p.stuffMod}`]);
+            if (p.contactMod)
+                cells.push([
+                    'HIT',
+                    `${p.contactMod > 0 ? '+' : ''}${p.contactMod}`
+                ]);
+            if (p.evModMph)
+                cells.push(['EV', `${p.evModMph > 0 ? '+' : ''}${p.evModMph}`]);
+            if (p.laBiasDeg)
+                cells.push([
+                    'LA',
+                    `${p.laBiasDeg > 0 ? '+' : ''}${Number(p.laBiasDeg).toFixed(0)}°`
+                ]);
+            if (p.commandMod)
+                cells.push([
+                    'CMD',
+                    `${p.commandMod > 0 ? '+' : ''}${p.commandMod}`
+                ]);
+            if (p.stuffMod)
+                cells.push([
+                    'STF',
+                    `${p.stuffMod > 0 ? '+' : ''}${p.stuffMod}`
+                ]);
             if (cells.length === 1) cells.push(['TIER', p.tier ?? 'BASIC']);
             return cells.slice(0, 6);
         }
@@ -250,7 +290,10 @@ function footerTextForCard(card) {
         case 'EQUIPMENT':
             return `Target: ${p.slotTarget ?? 'ANY'}`;
         case 'PLAY':
-            return (p.specialRule ?? p.playCode ?? p.tier ?? 'PLAY').replaceAll('_', ' ');
+            return (p.specialRule ?? p.playCode ?? p.tier ?? 'PLAY').replaceAll(
+                '_',
+                ' '
+            );
         case 'STADIUM':
             return `Walls ${Math.round(p.lfWallHeightFt ?? 10)}/${Math.round(p.cfWallHeightFt ?? 10)}/${Math.round(p.rfWallHeightFt ?? 10)} ft`;
         default:
@@ -271,10 +314,16 @@ function typeLabelForCard(card) {
 }
 
 export function renderTradingCard(card, options = {}) {
-    const root = el(options.tag ?? 'article', 'player-card trading-card' + (options.className ? ' ' + options.className : ''));
+    const root = el(
+        options.tag ?? 'article',
+        'player-card trading-card' +
+            (options.className ? ' ' + options.className : '')
+    );
     if (root.dataset) {
         root.dataset.rarity = String(card?.rarity ?? 'COMMON').toUpperCase();
-        root.dataset.cardType = String(card?.cardType ?? 'BATTER').toUpperCase();
+        root.dataset.cardType = String(
+            card?.cardType ?? 'BATTER'
+        ).toUpperCase();
     }
 
     const head = el('div', 'trading-card-head');
@@ -290,7 +339,14 @@ export function renderTradingCard(card, options = {}) {
     if (options.badges?.length) {
         const badgeRow = el('div', 'trading-card-badges');
         for (const badge of options.badges) {
-            badgeRow.append(el('span', 'trading-card-badge' + (badge.tone ? ' is-' + badge.tone : ''), badge.text));
+            badgeRow.append(
+                el(
+                    'span',
+                    'trading-card-badge' +
+                        (badge.tone ? ' is-' + badge.tone : ''),
+                    badge.text
+                )
+            );
         }
         root.append(badgeRow);
     }
@@ -309,7 +365,9 @@ export function renderTradingCard(card, options = {}) {
     if (footer) root.append(el('small', '', footer));
 
     if (card?.traitCode) {
-        root.append(el('div', 'trading-card-trait', card.traitCode.replaceAll('_', ' ')));
+        root.append(
+            el('div', 'trading-card-trait', card.traitCode.replaceAll('_', ' '))
+        );
     }
 
     return root;

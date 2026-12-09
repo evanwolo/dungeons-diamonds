@@ -18,7 +18,7 @@ export function connect() {
             retryDelay = 1000;
             emit('open');
         });
-        socket.addEventListener('message', event => {
+        socket.addEventListener('message', (event) => {
             if (stopped) return;
             let envelope;
             try {
@@ -26,9 +26,10 @@ export function connect() {
             } catch {
                 return;
             }
-            if (typeof envelope?.type === 'string') emit(envelope.type, envelope.payload);
+            if (typeof envelope?.type === 'string')
+                emit(envelope.type, envelope.payload);
         });
-        socket.addEventListener('close', event => {
+        socket.addEventListener('close', (event) => {
             if (stopped) return;
             const reconnecting = event.code !== 1008;
             emit('close', reconnecting);

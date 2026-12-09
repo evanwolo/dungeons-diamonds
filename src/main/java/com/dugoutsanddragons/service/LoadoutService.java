@@ -9,6 +9,10 @@ import com.dugoutsanddragons.repository.CardRepository;
 import com.dugoutsanddragons.repository.LoadoutRepository;
 import com.dugoutsanddragons.repository.LoadoutRepository.DeckRow;
 import com.dugoutsanddragons.repository.LoadoutRepository.SlotRow;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -18,8 +22,6 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LoadoutService {
@@ -56,7 +58,8 @@ public class LoadoutService {
         }
         int cost = validate(request.slots(), ownedById(userId));
         replaceSlots(userId, request.slots());
-        loadouts.findActiveDeck(userId).ifPresent(deck -> loadouts.replaceDeckSlots(deck.id(), toRows(request.slots())));
+        loadouts.findActiveDeck(userId)
+                .ifPresent(deck -> loadouts.replaceDeckSlots(deck.id(), toRows(request.slots())));
         return new LoadoutResponse(cost, MAX_COST, readSlots(userId));
     }
 
@@ -79,20 +82,24 @@ public class LoadoutService {
         List<Slot> slots = requireValidSlotsPayload(request == null ? null : request.slots());
         var owned = ownedById(userId);
         int cost = validate(slots, owned);
-        boolean activate = Boolean.TRUE.equals(request.activate()) || loadouts.findActiveDeck(userId).isEmpty();
+        boolean activate =
+                Boolean.TRUE.equals(request.activate())
+                        || loadouts.findActiveDeck(userId).isEmpty();
         long deckId = loadouts.insertDeck(userId, name, false);
         loadouts.replaceDeckSlots(deckId, toRows(slots));
         if (activate) {
             loadouts.setActiveDeck(userId, deckId);
             replaceSlots(userId, slots);
         }
-        return new DeckResponse(deckId, name, activate, cost, MAX_COST, toSlots(loadouts.findDeckSlots(deckId)));
+        return new DeckResponse(
+                deckId, name, activate, cost, MAX_COST, toSlots(loadouts.findDeckSlots(deckId)));
     }
 
     @Transactional
     public DeckResponse updateDeck(long userId, long deckId, DeckRequest request) {
         lockUser(userId);
-        DeckRow deck = loadouts.findDeck(userId, deckId).orElseThrow(() -> invalid("Deck not found."));
+        DeckRow deck =
+                loadouts.findDeck(userId, deckId).orElseThrow(() -> invalid("Deck not found."));
         String name = normalizeDeckName(request == null ? null : request.name());
         List<Slot> slots = requireValidSlotsPayload(request == null ? null : request.slots());
         int cost = validate(slots, ownedById(userId));
@@ -103,7 +110,8 @@ public class LoadoutService {
             loadouts.setActiveDeck(userId, deckId);
             replaceSlots(userId, slots);
         }
-        return new DeckResponse(deckId, name, activate, cost, MAX_COST, toSlots(loadouts.findDeckSlots(deckId)));
+        return new DeckResponse(
+                deckId, name, activate, cost, MAX_COST, toSlots(loadouts.findDeckSlots(deckId)));
     }
 
     @Transactional
@@ -120,7 +128,8 @@ public class LoadoutService {
     @Transactional
     public DeckListResponse deleteDeck(long userId, long deckId) {
         lockUser(userId);
-        DeckRow deck = loadouts.findDeck(userId, deckId).orElseThrow(() -> invalid("Deck not found."));
+        DeckRow deck =
+                loadouts.findDeck(userId, deckId).orElseThrow(() -> invalid("Deck not found."));
         if (deck.active()) {
             throw invalid("Cannot delete the active deck. Select another deck first.");
         }
@@ -138,37 +147,88 @@ public class LoadoutService {
 
         var seeds = new SplittableRandom(userId);
         var basic = cards.findSeedCards("BASIC_CORE", CardOrigin.CURATED);
-        var basicPlays = basic.stream()
-                .filter(card -> card.payload() instanceof PlayPayload play && play.tier() == PlayPayload.Tier.BASIC)
-                .toList();
-        if (basicPlays.size() != 6) throw new IllegalStateException("Six basic seed plays are required.");
-        basicPlays.forEach(card -> cards.grant(userId, card.id(), CardRepository.Source.BASIC_GRANT));
-        Card stadium = basic.stream().filter(card -> card.cardType() == CardType.STADIUM
-                && "Ironworks Field".equals(card.name())).findFirst().orElseThrow();
+        var basicPlays =
+                basic.stream()
+                        .filter(
+                                card ->
+                                        card.payload() instanceof PlayPayload play
+                                                && play.tier() == PlayPayload.Tier.BASIC)
+                        .toList();
+        if (basicPlays.size() != 6)
+            throw new IllegalStateException("Six basic seed plays are required.");
+        basicPlays.forEach(
+                card -> cards.grant(userId, card.id(), CardRepository.Source.BASIC_GRANT));
+        Card stadium =
+                basic.stream()
+                        .filter(
+                                card ->
+                                        card.cardType() == CardType.STADIUM
+                                                && "Ironworks Field".equals(card.name()))
+                        .findFirst()
+                        .orElseThrow();
 
         var slots = new ArrayList<Slot>();
         cards.grant(userId, stadium.id(), CardRepository.Source.STARTER);
         slots.add(new Slot(SlotType.STADIUM, 0, stadium.id(), null));
         for (int index = 0; index < 8; index++) {
             var rarity = index == 7 ? CardRarity.UNCOMMON : CardRarity.COMMON;
-            slots.add(generateSlot(userId, seeds, SlotType.BATTER, index, rarity, null, card -> true));
+            slots.add(
+                    generateSlot(
+                            userId, seeds, SlotType.BATTER, index, rarity, null, card -> true));
         }
         long batterId = slots.get(1).cardId();
-        Slot pitcher = generateSlot(userId, seeds, SlotType.PITCHER, 0, CardRarity.UNCOMMON, null, card -> true);
+        Slot pitcher =
+                generateSlot(
+                        userId,
+                        seeds,
+                        SlotType.PITCHER,
+                        0,
+                        CardRarity.UNCOMMON,
+                        null,
+                        card -> true);
         slots.add(pitcher);
         var pitchClasses = PitchPayload.PitchClass.values();
         for (int index = 0; index < 3; index++) {
             var pitchClass = pitchClasses[index];
             var rarity = index == 2 ? CardRarity.RARE : CardRarity.COMMON;
-            slots.add(generateSlot(userId, seeds, SlotType.PITCH, index, rarity, null,
-                    card -> ((PitchPayload) card.payload()).pitchClass() == pitchClass));
+            slots.add(
+                    generateSlot(
+                            userId,
+                            seeds,
+                            SlotType.PITCH,
+                            index,
+                            rarity,
+                            null,
+                            card -> ((PitchPayload) card.payload()).pitchClass() == pitchClass));
         }
-        slots.add(generateSlot(userId, seeds, SlotType.EQUIPMENT, 0, CardRarity.COMMON, batterId,
-                card -> accepts((EquipmentPayload) card.payload(), CardType.BATTER)));
-        slots.add(generateSlot(userId, seeds, SlotType.EQUIPMENT, 1, CardRarity.COMMON, pitcher.cardId(),
-                card -> accepts((EquipmentPayload) card.payload(), CardType.PITCHER)));
+        slots.add(
+                generateSlot(
+                        userId,
+                        seeds,
+                        SlotType.EQUIPMENT,
+                        0,
+                        CardRarity.COMMON,
+                        batterId,
+                        card -> accepts((EquipmentPayload) card.payload(), CardType.BATTER)));
+        slots.add(
+                generateSlot(
+                        userId,
+                        seeds,
+                        SlotType.EQUIPMENT,
+                        1,
+                        CardRarity.COMMON,
+                        pitcher.cardId(),
+                        card -> accepts((EquipmentPayload) card.payload(), CardType.PITCHER)));
         for (int index = 0; index < 6; index++) {
-            slots.add(generateSlot(userId, seeds, SlotType.TACTICAL_DECK, index, CardRarity.COMMON, null, card -> true));
+            slots.add(
+                    generateSlot(
+                            userId,
+                            seeds,
+                            SlotType.TACTICAL_DECK,
+                            index,
+                            CardRarity.COMMON,
+                            null,
+                            card -> true));
         }
         validate(slots, ownedById(userId));
         replaceSlots(userId, slots);
@@ -201,24 +261,37 @@ public class LoadoutService {
         }
         if (!loadoutNeedsBatters && deckSlotsToFix.isEmpty()) return;
 
-        var owned = new ArrayList<>(cards.findOwned(userId).stream()
-                .filter(card -> card.cardType() == CardType.BATTER)
-                .toList());
+        var owned =
+                new ArrayList<>(
+                        cards.findOwned(userId).stream()
+                                .filter(card -> card.cardType() == CardType.BATTER)
+                                .toList());
         var seeds = new SplittableRandom(userId ^ 0x9E3779B97F4A7C15L);
         while (owned.size() < 8) {
-            Card generated = generator.generate(CardType.BATTER, CardRarity.COMMON, seeds.nextLong());
+            Card generated =
+                    generator.generate(CardType.BATTER, CardRarity.COMMON, seeds.nextLong());
             long cardId = cards.insert(generated);
             cards.grant(userId, cardId, CardRepository.Source.STARTER);
-            owned.add(new Card(cardId, generated.cardType(), generated.rarity(), generated.origin(),
-                    generated.setCode(), generated.generationSeed(), generated.name(),
-                    generated.loadoutCost(), generated.traitCode(), generated.payload()));
+            owned.add(
+                    new Card(
+                            cardId,
+                            generated.cardType(),
+                            generated.rarity(),
+                            generated.origin(),
+                            generated.setCode(),
+                            generated.generationSeed(),
+                            generated.name(),
+                            generated.loadoutCost(),
+                            generated.traitCode(),
+                            generated.payload()));
         }
 
         if (loadoutNeedsBatters) {
             replaceSlots(userId, fillMissingBatterSlots(currentSlots, owned));
         }
         for (var entry : deckSlotsToFix.entrySet()) {
-            loadouts.replaceDeckSlots(entry.getKey(), toRows(fillMissingBatterSlots(entry.getValue(), owned)));
+            loadouts.replaceDeckSlots(
+                    entry.getKey(), toRows(fillMissingBatterSlots(entry.getValue(), owned)));
         }
     }
 
@@ -237,7 +310,11 @@ public class LoadoutService {
             }
         }
         var updated = new ArrayList<>(slots);
-        var available = ownedBatters.stream().map(Card::id).filter(id -> !usedCards.contains(id)).iterator();
+        var available =
+                ownedBatters.stream()
+                        .map(Card::id)
+                        .filter(id -> !usedCards.contains(id))
+                        .iterator();
         for (int index = 0; index < 8 && available.hasNext(); index++) {
             if (!usedIndexes.contains(index)) {
                 updated.add(new Slot(SlotType.BATTER, index, available.next(), null));
@@ -248,15 +325,37 @@ public class LoadoutService {
 
     private DeckListResponse buildDeckList(long userId) {
         var owned = ownedById(userId);
-        var decks = loadouts.findDecks(userId).stream().map(deck -> {
-            var slots = toSlots(loadouts.findDeckSlots(deck.id()));
-            int cost = slots.stream().mapToInt(slot -> {
-                Card card = owned.get(slot.cardId());
-                return card == null ? 0 : card.loadoutCost();
-            }).sum();
-            return new DeckResponse(deck.id(), deck.name(), deck.active(), cost, MAX_COST, slots);
-        }).toList();
-        Long activeId = decks.stream().filter(DeckResponse::active).map(DeckResponse::id).findFirst().orElse(null);
+        var decks =
+                loadouts.findDecks(userId).stream()
+                        .map(
+                                deck -> {
+                                    var slots = toSlots(loadouts.findDeckSlots(deck.id()));
+                                    int cost =
+                                            slots.stream()
+                                                    .mapToInt(
+                                                            slot -> {
+                                                                Card card =
+                                                                        owned.get(slot.cardId());
+                                                                return card == null
+                                                                        ? 0
+                                                                        : card.loadoutCost();
+                                                            })
+                                                    .sum();
+                                    return new DeckResponse(
+                                            deck.id(),
+                                            deck.name(),
+                                            deck.active(),
+                                            cost,
+                                            MAX_COST,
+                                            slots);
+                                })
+                        .toList();
+        Long activeId =
+                decks.stream()
+                        .filter(DeckResponse::active)
+                        .map(DeckResponse::id)
+                        .findFirst()
+                        .orElse(null);
         return new DeckListResponse(activeId, MAX_COST, decks);
     }
 
@@ -279,13 +378,27 @@ public class LoadoutService {
     }
 
     private static List<Slot> toSlots(List<SlotRow> rows) {
-        return rows.stream().map(row -> new Slot(SlotType.valueOf(row.slotType()),
-                row.slotIndex(), row.cardId(), row.attachedToCardId())).toList();
+        return rows.stream()
+                .map(
+                        row ->
+                                new Slot(
+                                        SlotType.valueOf(row.slotType()),
+                                        row.slotIndex(),
+                                        row.cardId(),
+                                        row.attachedToCardId()))
+                .toList();
     }
 
     private static List<SlotRow> toRows(List<Slot> slots) {
-        return slots.stream().map(slot -> new SlotRow(slot.slotType().name(),
-                slot.slotIndex(), slot.cardId(), slot.attachedToCardId())).toList();
+        return slots.stream()
+                .map(
+                        slot ->
+                                new SlotRow(
+                                        slot.slotType().name(),
+                                        slot.slotIndex(),
+                                        slot.cardId(),
+                                        slot.attachedToCardId()))
+                .toList();
     }
 
     record LockedLoadout(List<Slot> slots, Map<Long, Card> cards) {}
@@ -302,12 +415,27 @@ public class LoadoutService {
     }
 
     private void replaceSlots(long userId, List<Slot> slots) {
-        loadouts.replace(userId, slots.stream().map(slot -> new SlotRow(slot.slotType().name(),
-                slot.slotIndex(), slot.cardId(), slot.attachedToCardId())).toList());
+        loadouts.replace(
+                userId,
+                slots.stream()
+                        .map(
+                                slot ->
+                                        new SlotRow(
+                                                slot.slotType().name(),
+                                                slot.slotIndex(),
+                                                slot.cardId(),
+                                                slot.attachedToCardId()))
+                        .toList());
     }
 
-    private Slot generateSlot(long userId, SplittableRandom seeds, SlotType type, int index,
-                              CardRarity rarity, Long attachment, Predicate<Card> eligible) {
+    private Slot generateSlot(
+            long userId,
+            SplittableRandom seeds,
+            SlotType type,
+            int index,
+            CardRarity rarity,
+            Long attachment,
+            Predicate<Card> eligible) {
         for (int attempt = 0; attempt < 128; attempt++) {
             Card card = generator.generate(type.cardType(), rarity, seeds.nextLong());
             if (eligible.test(card)) {
@@ -327,41 +455,54 @@ public class LoadoutService {
         int cost = 0;
 
         for (Slot slot : slots) {
-            if (slot == null || slot.slotType() == null || slot.slotIndex() == null || slot.cardId() == null) {
+            if (slot == null
+                    || slot.slotType() == null
+                    || slot.slotIndex() == null
+                    || slot.cardId() == null) {
                 throw invalid("Each slot needs a type, index, and card ID.");
             }
             SlotType type = slot.slotType();
-            if (slot.slotIndex() < 0 || slot.slotIndex() >= type.capacity()
-                    || !indexes.computeIfAbsent(type, unused -> new HashSet<>()).add(slot.slotIndex())) {
+            if (slot.slotIndex() < 0
+                    || slot.slotIndex() >= type.capacity()
+                    || !indexes.computeIfAbsent(type, unused -> new HashSet<>())
+                            .add(slot.slotIndex())) {
                 throw invalid("Slot indexes must be valid and unique within each slot type.");
             }
             Card card = owned.get(slot.cardId());
             if (card == null || card.cardType() != type.cardType() || !equippedIds.add(card.id())) {
-                throw invalid("Every slotted card must be owned, distinct, and match its slot type.");
+                throw invalid(
+                        "Every slotted card must be owned, distinct, and match its slot type.");
             }
-            if (type == SlotType.TACTICAL_DECK && ((PlayPayload) card.payload()).tier() != PlayPayload.Tier.TACTICAL) {
+            if (type == SlotType.TACTICAL_DECK
+                    && ((PlayPayload) card.payload()).tier() != PlayPayload.Tier.TACTICAL) {
                 throw invalid("Only tactical plays can be slotted in the tactical deck.");
             }
             if (type != SlotType.EQUIPMENT && slot.attachedToCardId() != null) {
                 throw invalid("Only equipment may have an attachment.");
             }
-            if (type == SlotType.BATTER || type == SlotType.PITCHER) players.put(card.id(), card.cardType());
+            if (type == SlotType.BATTER || type == SlotType.PITCHER)
+                players.put(card.id(), card.cardType());
             counts.merge(type, 1, Integer::sum);
             cost += card.loadoutCost();
         }
-        if (counts.getOrDefault(SlotType.BATTER, 0) != 8 || counts.getOrDefault(SlotType.PITCHER, 0) != 1
-                || counts.getOrDefault(SlotType.STADIUM, 0) != 1 || counts.getOrDefault(SlotType.PITCH, 0) < 2
+        if (counts.getOrDefault(SlotType.BATTER, 0) != 8
+                || counts.getOrDefault(SlotType.PITCHER, 0) != 1
+                || counts.getOrDefault(SlotType.STADIUM, 0) != 1
+                || counts.getOrDefault(SlotType.PITCH, 0) < 2
                 || counts.getOrDefault(SlotType.TACTICAL_DECK, 0) < 6) {
-            throw invalid("Equip eight batters, one pitcher, one stadium, two to four pitches, and six to ten tactical plays.");
+            throw invalid(
+                    "Equip eight batters, one pitcher, one stadium, two to four pitches, and six to ten tactical plays.");
         }
         var equipmentCounts = new HashMap<Long, Integer>();
         for (Slot slot : slots) {
             if (slot.slotType() != SlotType.EQUIPMENT) continue;
             CardType player = players.get(slot.attachedToCardId());
             var item = (EquipmentPayload) owned.get(slot.cardId()).payload();
-            if (player == null || !accepts(item, player)
+            if (player == null
+                    || !accepts(item, player)
                     || equipmentCounts.merge(slot.attachedToCardId(), 1, Integer::sum) > 2) {
-                throw invalid("Attach compatible equipment to an equipped player, at most two per player.");
+                throw invalid(
+                        "Attach compatible equipment to an equipped player, at most two per player.");
             }
         }
         if (cost > MAX_COST) throw invalid("Loadouts may cost at most " + MAX_COST + " points.");

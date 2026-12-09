@@ -28,13 +28,13 @@ All game entities share the `Card` model differentiated by `CardType`: `BATTER`,
 
 ### 2.1 Rarity Tiers & Budgets
 
-| Rarity | Origin | Loadout Cost | Player Stat Total (6 stats) | Procedural Affixes | Reward Pack Weight |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `COMMON` | `PROCEDURAL` *(or Basic Play)* | 1 *(0 for Basic Play)* | 64–68 | 0 | 55% |
-| `UNCOMMON` | `PROCEDURAL` | 2 | 69–73 | 0–1 | 25% |
-| `RARE` | `PROCEDURAL` | 3 | 74–78 | 1 | 13% |
-| `EPIC` | `PROCEDURAL` | 4 | 79–83 | 1–2 | 5% |
-| `LEGENDARY` | `CURATED` *(Set Cards Only)* | 6 | 84–88 | 1 Signature Trait | 2% |
+| Rarity      | Origin                         |      Loadout Cost      | Player Stat Total (6 stats) | Procedural Affixes | Reward Pack Weight |
+| :---------- | :----------------------------- | :--------------------: | :-------------------------: | :----------------: | :----------------: |
+| `COMMON`    | `PROCEDURAL` _(or Basic Play)_ | 1 _(0 for Basic Play)_ |            64–68            |         0          |        55%         |
+| `UNCOMMON`  | `PROCEDURAL`                   |           2            |            69–73            |        0–1         |        25%         |
+| `RARE`      | `PROCEDURAL`                   |           3            |            74–78            |         1          |        13%         |
+| `EPIC`      | `PROCEDURAL`                   |           4            |            79–83            |        1–2         |         5%         |
+| `LEGENDARY` | `CURATED` _(Set Cards Only)_   |           6            |            84–88            | 1 Signature Trait  |         2%         |
 
 ### 2.2 Card Type Payloads (`payload_json`)
 
@@ -54,11 +54,11 @@ All game entities share the `Card` model differentiated by `CardType`: `BATTER`,
 
 Implemented as explicit enum hooks in `MatchupResolver`, `BattedBallPhysics`, and `FieldingResolver`:
 
-- `CALLED_SHOT` *(Batter)*: Once per match, `POWER_SWING` gains `+3` Contact and `+5.0 mph` EV if the pitch lands in the Heart of the Zone.
-- `PAINT_THE_BLACK` *(Pitcher)*: Shadow/Edge zone pitches gain `+2` Stuff and never drift into Heart on a Mistake command roll.
-- `BOTTOM_FALLS_OUT` *(Pitch)*: Forces `-10.0°` Launch Angle shift and doubles Chase penalty (`-8` instead of `-4`) if swung at outside the zone.
-- `CRUSH_MISTAKES` *(Equipment)*: Pitches landing in the Heart of the Zone suffer `-2` Stuff against the equipped batter.
-- `WALL_CAROM` *(Stadium)*: Balls striking the LF wall without clearing it hold runners with `DEX < 14` to a Single instead of a Double.
+- `CALLED_SHOT` _(Batter)_: Once per match, `POWER_SWING` gains `+3` Contact and `+5.0 mph` EV if the pitch lands in the Heart of the Zone.
+- `PAINT_THE_BLACK` _(Pitcher)_: Shadow/Edge zone pitches gain `+2` Stuff and never drift into Heart on a Mistake command roll.
+- `BOTTOM_FALLS_OUT` _(Pitch)_: Forces `-10.0°` Launch Angle shift and doubles Chase penalty (`-8` instead of `-4`) if swung at outside the zone.
+- `CRUSH_MISTAKES` _(Equipment)_: Pitches landing in the Heart of the Zone suffer `-2` Stuff against the equipped batter.
+- `WALL_CAROM` _(Stadium)_: Balls striking the LF wall without clearing it hold runners with `DEX < 14` to a Single instead of a Double.
 
 ---
 
@@ -174,6 +174,7 @@ Each pitch is a strict two-turn cycle stored in `game_state`:
 All procedural rolls go through a seeded `DiceRoller` in a fixed field order. Its seeded random source preserves the sequence of `java.util.Random(seed)` for equivalent draws; `CardGenerator` never calls `java.util.Random` directly.
 
 **Stat Budgets (`BATTER` & `PITCHER`):**
+
 - Base stat floor before allocation: `8` in every stat (`48` baseline points).
 - Target total by rarity (clamped to tier range, each individual stat clamped to `[8, 18]`):
   - `COMMON`: `66` (range `64..68`, `+16..20` bonus points over baseline)
@@ -182,33 +183,34 @@ All procedural rolls go through a seeded `DiceRoller` in a fixed field order. It
   - `EPIC`: `81` (range `79..83`, `+31..35` bonus points)
 - Distribute bonus points one point at a time using weighted random selection over the archetype's 6-stat weights (skipping any stat already at `18`):
 
-| Type | Archetype | STR | DEX | CON | INT | WIS | CHA | Derived Fields |
-| :--- | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :--- |
-| `BATTER` | `POWER_HITTER` | 32 | 14 | 16 | 10 | 12 | 16 | `baseSpeed = 24.0 + 0.35 * (dex - 8)` |
-| `BATTER` | `CONTACT_HITTER` | 12 | 30 | 14 | 20 | 14 | 10 | `baseSpeed = 24.5 + 0.35 * (dex - 8)` |
-| `BATTER` | `SPEEDSTER` | 10 | 32 | 20 | 12 | 14 | 12 | `baseSpeed = 26.0 + 0.40 * (dex - 8)` |
-| `BATTER` | `PATIENT_EYE` | 14 | 16 | 14 | 22 | 24 | 10 | `baseSpeed = 24.5 + 0.30 * (dex - 8)` |
-| `BATTER` | `BALANCED` | 17 | 17 | 17 | 17 | 16 | 16 | `baseSpeed = 25.0 + 0.35 * (dex - 8)` |
-| `PITCHER` | `FLAMETHROWER` | 32 | 16 | 20 | 10 | 10 | 12 | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
-| `PITCHER` | `COMMAND_ARTIST` | 12 | 16 | 14 | 22 | 26 | 10 | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
-| `PITCHER` | `BREAKING_SPECIALIST` | 12 | 30 | 14 | 16 | 18 | 10 | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
-| `PITCHER` | `WORKHORSE` | 16 | 14 | 28 | 12 | 14 | 16 | `maxStamina = clamp(72 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
+| Type      | Archetype             | STR | DEX | CON | INT | WIS | CHA | Derived Fields                                                     |
+| :-------- | :-------------------- | :-: | :-: | :-: | :-: | :-: | :-: | :----------------------------------------------------------------- |
+| `BATTER`  | `POWER_HITTER`        | 32  | 14  | 16  | 10  | 12  | 16  | `baseSpeed = 24.0 + 0.35 * (dex - 8)`                              |
+| `BATTER`  | `CONTACT_HITTER`      | 12  | 30  | 14  | 20  | 14  | 10  | `baseSpeed = 24.5 + 0.35 * (dex - 8)`                              |
+| `BATTER`  | `SPEEDSTER`           | 10  | 32  | 20  | 12  | 14  | 12  | `baseSpeed = 26.0 + 0.40 * (dex - 8)`                              |
+| `BATTER`  | `PATIENT_EYE`         | 14  | 16  | 14  | 22  | 24  | 10  | `baseSpeed = 24.5 + 0.30 * (dex - 8)`                              |
+| `BATTER`  | `BALANCED`            | 17  | 17  | 17  | 17  | 16  | 16  | `baseSpeed = 25.0 + 0.35 * (dex - 8)`                              |
+| `PITCHER` | `FLAMETHROWER`        | 32  | 16  | 20  | 10  | 10  | 12  | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
+| `PITCHER` | `COMMAND_ARTIST`      | 12  | 16  | 14  | 22  | 26  | 10  | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
+| `PITCHER` | `BREAKING_SPECIALIST` | 12  | 30  | 14  | 16  | 18  | 10  | `maxStamina = clamp(65 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
+| `PITCHER` | `WORKHORSE`           | 16  | 14  | 28  | 12  | 14  | 16  | `maxStamina = clamp(72 + 2 * (con - 8) + rarityTier * 3, 65, 100)` |
 
-*(Where `rarityTier`: `COMMON=0, UNCOMMON=1, RARE=2, EPIC=3`; `baseSpeed` clamped to `[24.0, 30.0]`.)*
+_(Where `rarityTier`: `COMMON=0, UNCOMMON=1, RARE=2, EPIC=3`; `baseSpeed` clamped to `[24.0, 30.0]`.)_
 
 **`PITCH` Archetype Baselines (rarity adds `+0.8 * rarityTier` to `baseVeloMph`, `+60 * rarityTier` to `baseSpinRpm`, and `+1` to `stuffMod` at `RARE`/`EPIC`):**
 
-| Archetype | `pitchClass` | `primaryStat` | `baseVeloMph` | `baseSpinRpm` | `hBreakIn` | `vBreakIn` | `staminaCost` | `stuffMod` | `commandMod` |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `FOUR_SEAM` | `FASTBALL` | `STR` | `91..96` | `2150..2450` | `-6..6` | `+12..+18` | `4` | `1` | `1` |
-| `SINKER` | `FASTBALL` | `STR` | `90..95` | `1950..2250` | `+10..+16` | `+4..+9` | `4` | `1` | `1` |
-| `CUTTER` | `FASTBALL` | `STR` | `86..91` | `2250..2550` | `-8..-3` | `+6..+11` | `4` | `2` | `1` |
-| `CURVEBALL` | `BREAKING` | `DEX` | `75..81` | `2500..2950` | `-10..-4` | `-16..-10` | `5` | `2` | `0` |
-| `SLIDER` | `BREAKING` | `DEX` | `81..87` | `2400..2800` | `-16..-8` | `-4..+2` | `5` | `2` | `0` |
-| `CHANGEUP` | `OFFSPEED` | `INT` | `80..86` | `1500..1850` | `+10..+15` | `+2..+7` | `3` | `1` | `2` |
-| `SPLITTER` | `OFFSPEED` | `INT` | `82..87` | `1250..1600` | `+2..+6` | `-12..-6` | `5` | `3` | `-1` |
+| Archetype   | `pitchClass` | `primaryStat` | `baseVeloMph` | `baseSpinRpm` | `hBreakIn` | `vBreakIn` | `staminaCost` | `stuffMod` | `commandMod` |
+| :---------- | :----------- | :-----------: | :-----------: | :-----------: | :--------: | :--------: | :-----------: | :--------: | :----------: |
+| `FOUR_SEAM` | `FASTBALL`   |     `STR`     |   `91..96`    | `2150..2450`  |  `-6..6`   | `+12..+18` |      `4`      |    `1`     |     `1`      |
+| `SINKER`    | `FASTBALL`   |     `STR`     |   `90..95`    | `1950..2250`  | `+10..+16` |  `+4..+9`  |      `4`      |    `1`     |     `1`      |
+| `CUTTER`    | `FASTBALL`   |     `STR`     |   `86..91`    | `2250..2550`  |  `-8..-3`  | `+6..+11`  |      `4`      |    `2`     |     `1`      |
+| `CURVEBALL` | `BREAKING`   |     `DEX`     |   `75..81`    | `2500..2950`  | `-10..-4`  | `-16..-10` |      `5`      |    `2`     |     `0`      |
+| `SLIDER`    | `BREAKING`   |     `DEX`     |   `81..87`    | `2400..2800`  | `-16..-8`  |  `-4..+2`  |      `5`      |    `2`     |     `0`      |
+| `CHANGEUP`  | `OFFSPEED`   |     `INT`     |   `80..86`    | `1500..1850`  | `+10..+15` |  `+2..+7`  |      `3`      |    `1`     |     `2`      |
+| `SPLITTER`  | `OFFSPEED`   |     `INT`     |   `82..87`    | `1250..1600`  |  `+2..+6`  | `-12..-6`  |      `5`      |    `3`     |     `-1`     |
 
 **`EQUIPMENT` Archetypes (stat bonus magnitude = `1` for `COMMON`/`UNCOMMON`, `2` for `RARE`, `3` for `EPIC`, clamped to payload ranges):**
+
 - `BAT` (`BATTER`): `+STR`, `evBonusMph = 0.5 + 0.75 * rarityTier`
 - `BATTING_GLOVES` (`BATTER`): `+DEX`, `contactBonus = min(3, 1 + rarityTier / 2)`
 - `CLEATS` (`BATTER`): `+DEX` and `+CON` (split at `RARE+`)
@@ -217,6 +219,7 @@ All procedural rolls go through a seeded `DiceRoller` in a fixed field order. It
 - `PITCHING_GRIP` (`PITCHER`): `+WIS`, `commandBonus = min(3, 1 + rarityTier / 2)`, `staminaCostDelta = (rarityTier >= 2 ? -1 : 0)`
 
 **Tactical `PLAY` Archetypes:**
+
 - `STEAL` (`OFFENSE`): `contactMod=0, evModMph=0, laBiasDeg=13, specialRule="STEAL"`
 - `HIT_AND_RUN` (`OFFENSE`): `contactMod=1+rarityTier/2, evModMph=0, laBiasDeg=8, specialRule="HIT_AND_RUN"`
 - `BUNT` (`OFFENSE`): `contactMod=3, evModMph=-3.0, laBiasDeg=-8.0, specialRule="BUNT"`
@@ -225,6 +228,7 @@ All procedural rolls go through a seeded `DiceRoller` in a fixed field order. It
 - `MOUND_VISIT` (`DEFENSE`): `commandMod=1, stuffMod=0, specialRule="MOUND_VISIT"`
 
 **`STADIUM` Archetypes:**
+
 - `BALANCED_PARK`: fences `325..335 / 370..380 / 400..410 / 370..380 / 325..335`, walls `9..12`, `airDensity 0.98..1.02`, `wind 0..5`, `NATURAL_GRASS`, `svgThemeKey="ironworks"`
 - `LAUNCHPAD`: fences `310..325 / 360..375 / 390..405 / 360..375 / 310..325`, walls `6..10`, `airDensity 0.82..0.90`, `wind 4..10` (dir `330..30`), `NATURAL_GRASS`, `svgThemeKey="cloudspire"`
 - `PITCHERS_PARK`: fences `335..350 / 385..400 / 410..425 / 385..400 / 335..350`, walls `12..18`, `airDensity 1.04..1.10`, `wind 5..12` (dir `150..210`), `NATURAL_GRASS`, `svgThemeKey="harbor"`
@@ -244,6 +248,7 @@ All procedural rolls go through a seeded `DiceRoller` in a fixed field order. It
 ### 7.3 Deterministic 5×5 Strike Zone Grid Mapping
 
 Rows `0..4` (top to bottom), cols `0..4` (left to right). When a pitch resolves in Stage 1:
+
 - `HEART`: `row = 2, col = 2` (middle-middle).
 - `DOTTED` / `SHADOW`: pick uniformly via `DiceRoller` from the 8 inner-edge cells `{(1,1),(1,2),(1,3),(2,1),(2,3),(3,1),(3,2),(3,3)}`.
 - `CHASE`: pick uniformly from the 12 outer-chase cells (rows `0` or `4` with cols `1..3`, or cols `0` or `4` with rows `1..3`).

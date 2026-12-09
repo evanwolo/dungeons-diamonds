@@ -49,10 +49,10 @@ CREATE TABLE IF NOT EXISTS chat_messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, 
 
 ## 4. Concurrency & Locking Rules
 
-* Every write to `game_state` (`submitMove`, `concedeGame`) is `@Transactional` and first executes `SELECT * FROM game_state WHERE game_id = ? FOR UPDATE`.
-* Registration locks `SELECT * FROM registration_nonces WHERE nonce_token = ? FOR UPDATE` before validating and setting `used = TRUE`.
-* When a challenge is accepted, both loadouts are copied into immutable `game_rosters` and `game_tactical_cards` snapshots, and the home stadium is written to `games.stadium_card_id`.
-* Award match rewards only in the transaction that locks the `game_state` row and transitions the game from `ACTIVE` to `FINISHED` or `CONCEDED`. Store each grant as `source = 'MATCH_REWARD'` with its `reward_game_id`; existing `BASIC_GRANT` and `STARTER` grants keep a null reward game ID.
+- Every write to `game_state` (`submitMove`, `concedeGame`) is `@Transactional` and first executes `SELECT * FROM game_state WHERE game_id = ? FOR UPDATE`.
+- Registration locks `SELECT * FROM registration_nonces WHERE nonce_token = ? FOR UPDATE` before validating and setting `used = TRUE`.
+- When a challenge is accepted, both loadouts are copied into immutable `game_rosters` and `game_tactical_cards` snapshots, and the home stadium is written to `games.stadium_card_id`.
+- Award match rewards only in the transaction that locks the `game_state` row and transitions the game from `ACTIVE` to `FINISHED` or `CONCEDED`. Store each grant as `source = 'MATCH_REWARD'` with its `reward_game_id`; existing `BASIC_GRANT` and `STARTER` grants keep a null reward game ID.
 
 ### Upgrade Existing Databases
 
@@ -65,4 +65,3 @@ ALTER TABLE user_cards
         REFERENCES games(id) ON DELETE SET NULL,
     ADD INDEX idx_user_cards_reward_game (reward_game_id, user_id);
 ```
-

@@ -1,13 +1,15 @@
 package com.dugoutsanddragons.config;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 /**
  * Resolves the client IP address, honoring {@code X-Forwarded-For} only when the
@@ -85,8 +87,10 @@ public class ClientIpResolver {
     }
 
     private static boolean isValidIpLiteral(String candidate) {
-        return candidate != null && candidate.length() <= 45
-                && candidate.matches("[0-9A-Fa-f.:]+") && parseIpBytes(candidate) != null;
+        return candidate != null
+                && candidate.length() <= 45
+                && candidate.matches("[0-9A-Fa-f.:]+")
+                && parseIpBytes(candidate) != null;
     }
 
     private static byte[] parseIpBytes(String ip) {
@@ -118,10 +122,12 @@ public class ClientIpResolver {
                 try {
                     prefix = Integer.parseInt(spec.substring(slash + 1));
                 } catch (NumberFormatException invalid) {
-                    throw new IllegalArgumentException("Invalid trusted proxy CIDR: " + spec, invalid);
+                    throw new IllegalArgumentException(
+                            "Invalid trusted proxy CIDR: " + spec, invalid);
                 }
                 if (prefix < 0 || prefix > maxBits) {
-                    throw new IllegalArgumentException("Invalid trusted proxy prefix length: " + spec);
+                    throw new IllegalArgumentException(
+                            "Invalid trusted proxy prefix length: " + spec);
                 }
             }
             return new CidrBlock(address, prefix);

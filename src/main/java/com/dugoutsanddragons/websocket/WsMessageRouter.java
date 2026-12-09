@@ -1,7 +1,7 @@
 package com.dugoutsanddragons.websocket;
 
-import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.config.RequestBudget;
+import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.dto.WsEnvelope;
 import com.dugoutsanddragons.exception.GameAccessException;
 import com.dugoutsanddragons.exception.UnauthorizedException;
@@ -14,14 +14,7 @@ import com.dugoutsanddragons.service.GameService.MoveCommitted;
 import com.dugoutsanddragons.service.LobbyService.ChallengeOpened;
 import com.dugoutsanddragons.service.LobbyService.ChallengeRejected;
 import com.dugoutsanddragons.service.LobbyService.MatchStarted;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectReader;
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -29,6 +22,16 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 
 @Component
 public class WsMessageRouter {
@@ -41,10 +44,17 @@ public class WsMessageRouter {
     private final PresenceRegistry presence;
     private final RequestBudget budget;
 
-    public WsMessageRouter(ObjectMapper mapper, AuthService auth, ChatService chat, PresenceRegistry presence,
-                           GameService games, RequestBudget budget) {
+    public WsMessageRouter(
+            ObjectMapper mapper,
+            AuthService auth,
+            ChatService chat,
+            PresenceRegistry presence,
+            GameService games,
+            RequestBudget budget) {
         this.mapper = mapper;
-        this.frameReader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.frameReader =
+                mapper.readerFor(JsonNode.class)
+                        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         this.auth = auth;
         this.chat = chat;
         this.presence = presence;
@@ -59,10 +69,17 @@ public class WsMessageRouter {
                 session.close(CloseStatus.POLICY_VIOLATION);
                 return;
             }
-            User user = auth.resolve((String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN));
+            User user =
+                    auth.resolve(
+                            (String)
+                                    session.getAttributes()
+                                            .get(AuthHandshakeInterceptor.SESSION_TOKEN));
             JsonNode envelope = frameReader.readValue(frame);
-            if (envelope == null || !envelope.path("type").isTextual() || !envelope.path("payload").isObject()) {
-                throw new IllegalArgumentException("Expected a message type and an object payload.");
+            if (envelope == null
+                    || !envelope.path("type").isTextual()
+                    || !envelope.path("payload").isObject()) {
+                throw new IllegalArgumentException(
+                        "Expected a message type and an object payload.");
             }
             JsonNode payload = envelope.get("payload");
             switch (envelope.get("type").textValue()) {
@@ -94,11 +111,16 @@ public class WsMessageRouter {
     private void joinLobby(User user, WebSocketSession session) throws IOException {
         if (user.activeGameId() != null) {
             disconnect(session);
-            sendError(session, "ROOM_ACCESS_DENIED", "Players in an active game cannot join the lobby.");
+            sendError(
+                    session,
+                    "ROOM_ACCESS_DENIED",
+                    "Players in an active game cannot join the lobby.");
             return;
         }
         if (presence.isInLobby(user.id(), session)) {
-            var update = new WsEnvelope<>("PRESENCE_UPDATE", Map.of("onlinePlayers", presence.onlinePlayers()));
+            var update =
+                    new WsEnvelope<>(
+                            "PRESENCE_UPDATE", Map.of("onlinePlayers", presence.onlinePlayers()));
             session.sendMessage(new TextMessage(mapper.writeValueAsString(update)));
             return;
         }
@@ -109,7 +131,8 @@ public class WsMessageRouter {
         broadcastPresence();
     }
 
-    private void joinGame(User user, WebSocketSession session, JsonNode payload) throws IOException {
+    private void joinGame(User user, WebSocketSession session, JsonNode payload)
+            throws IOException {
         JsonNode gameId = payload.path("gameId");
         if (!gameId.isIntegralNumber() || !gameId.canConvertToLong() || gameId.longValue() <= 0) {
             throw new IllegalArgumentException("A valid game ID is required.");
@@ -123,7 +146,8 @@ public class WsMessageRouter {
 
     @TransactionalEventListener
     public void onMoveCommitted(MoveCommitted event) {
-        broadcastGame(event.payload().gameId(), new WsEnvelope<>("GAME_STATE_UPDATED", event.payload()));
+        broadcastGame(
+                event.payload().gameId(), new WsEnvelope<>("GAME_STATE_UPDATED", event.payload()));
     }
 
     @TransactionalEventListener
@@ -141,12 +165,16 @@ public class WsMessageRouter {
 
     @TransactionalEventListener
     public void onChallengeOpened(ChallengeOpened event) {
-        notifyPlayer(presence.connectedPlayer(event.recipient()), new WsEnvelope<>("CHALLENGE_RECEIVED", event.payload()));
+        notifyPlayer(
+                presence.connectedPlayer(event.recipient()),
+                new WsEnvelope<>("CHALLENGE_RECEIVED", event.payload()));
     }
 
     @TransactionalEventListener
     public void onChallengeRejected(ChallengeRejected event) {
-        notifyPlayer(presence.connectedPlayer(event.recipient()), new WsEnvelope<>("CHALLENGE_DECLINED", event.payload()));
+        notifyPlayer(
+                presence.connectedPlayer(event.recipient()),
+                new WsEnvelope<>("CHALLENGE_DECLINED", event.payload()));
     }
 
     @TransactionalEventListener
@@ -172,7 +200,8 @@ public class WsMessageRouter {
         }
     }
 
-    private void sendChat(User user, WebSocketSession session, JsonNode payload) throws IOException {
+    private void sendChat(User user, WebSocketSession session, JsonNode payload)
+            throws IOException {
         if (!budget.allow("chat:" + user.id(), 20)) {
             sendError(session, "RATE_LIMITED", "Too many chat messages. Try again shortly.");
             return;
@@ -180,12 +209,17 @@ public class WsMessageRouter {
         if ("GAME".equals(payload.path("roomType").textValue())) {
             JsonNode id = payload.path("gameId");
             var member = presence.connectedPlayer(user.id());
-            if (!id.isIntegralNumber() || !id.canConvertToLong() || member == null || member.session() != session
+            if (!id.isIntegralNumber()
+                    || !id.canConvertToLong()
+                    || member == null
+                    || member.session() != session
                     || !Long.valueOf(id.longValue()).equals(member.gameId())) {
-                sendError(session, "ROOM_ACCESS_DENIED", "Join this game before sending game chat.");
+                sendError(
+                        session, "ROOM_ACCESS_DENIED", "Join this game before sending game chat.");
                 return;
             }
-            var message = chat.sendGameMessage(id.longValue(), user, payload.path("message").textValue());
+            var message =
+                    chat.sendGameMessage(id.longValue(), user, payload.path("message").textValue());
             broadcastGame(id.longValue(), new WsEnvelope<>("CHAT_MESSAGE", message));
             return;
         }
@@ -205,25 +239,37 @@ public class WsMessageRouter {
     private void broadcastPresence() throws JacksonException {
         var recipients = presence.snapshot();
         var players = recipients.stream().map(PresenceRegistry.PlayerPresence::player).toList();
-        broadcast(new WsEnvelope<>("PRESENCE_UPDATE", Map.of("onlinePlayers", players)), recipients);
+        broadcast(
+                new WsEnvelope<>("PRESENCE_UPDATE", Map.of("onlinePlayers", players)), recipients);
     }
 
     private void broadcast(WsEnvelope<?> envelope, List<PresenceRegistry.PlayerPresence> recipients)
             throws JacksonException {
         var message = new TextMessage(mapper.writeValueAsString(envelope));
-        List<String> tokens = recipients.stream()
-                .map(PresenceRegistry.PlayerPresence::session)
-                .filter(WebSocketSession::isOpen)
-                .map(session -> (String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN))
-                .filter(token -> token != null && !token.isBlank())
-                .distinct()
-                .toList();
-        Map<String, Long> validUsers = tokens.isEmpty() ? Map.of() : auth.resolveValidUserIds(tokens);
+        List<String> tokens =
+                recipients.stream()
+                        .map(PresenceRegistry.PlayerPresence::session)
+                        .filter(WebSocketSession::isOpen)
+                        .map(
+                                session ->
+                                        (String)
+                                                session.getAttributes()
+                                                        .get(
+                                                                AuthHandshakeInterceptor
+                                                                        .SESSION_TOKEN))
+                        .filter(token -> token != null && !token.isBlank())
+                        .distinct()
+                        .toList();
+        Map<String, Long> validUsers =
+                tokens.isEmpty() ? Map.of() : auth.resolveValidUserIds(tokens);
         for (var recipient : recipients) {
             WebSocketSession session = recipient.session();
             try {
                 if (session.isOpen()) {
-                    String token = (String) session.getAttributes().get(AuthHandshakeInterceptor.SESSION_TOKEN);
+                    String token =
+                            (String)
+                                    session.getAttributes()
+                                            .get(AuthHandshakeInterceptor.SESSION_TOKEN);
                     Long userId = token == null ? null : validUsers.get(token);
                     if (userId == null || userId != recipient.player().userId()) {
                         close(session, CloseStatus.POLICY_VIOLATION);
@@ -237,9 +283,12 @@ public class WsMessageRouter {
         }
     }
 
-    private void sendError(WebSocketSession session, String code, String message) throws IOException {
-        session.sendMessage(new TextMessage(mapper.writeValueAsString(
-                new WsEnvelope<>("WS_ERROR", new ApiError(code, message)))));
+    private void sendError(WebSocketSession session, String code, String message)
+            throws IOException {
+        session.sendMessage(
+                new TextMessage(
+                        mapper.writeValueAsString(
+                                new WsEnvelope<>("WS_ERROR", new ApiError(code, message)))));
     }
 
     private void close(WebSocketSession session, CloseStatus status) {

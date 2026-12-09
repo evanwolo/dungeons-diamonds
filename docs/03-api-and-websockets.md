@@ -10,10 +10,10 @@ This document is the exact wire contract between the Spring Boot backend and the
 
 ## 2. Authentication Endpoints (`/api/auth`)
 
-- `GET /api/auth/nonce` (public): returns `{ "nonce": "64-char-hex-string", "expiresAt": "..." }`.
+- `GET /api/auth/nonce` (public): returns `{ "nonce": "64-char-hex-string", "expiresAt": "..." }`. The opaque token identifies a server-side record bound to the request IP and User-Agent, with a ten-minute expiry. The browser does not supply the trusted binding or expiry.
 - `POST /api/auth/register` (public): accepts `{ "username", "password", "nonce" }`; validates username (3–24 alphanumeric/underscore), password (at least 8 characters, at most 72 UTF-8 bytes), and nonce binding; returns `201 { "userId", "username" }`; errors include `INVALID_NONCE`, `VALIDATION_ERROR`, and `USERNAME_TAKEN`.
 - `POST /api/auth/login` (public): accepts `{ "username", "password" }`; returns `{ "userId", "username", "activeGameId" }` and sets `DD_SESSION`; errors include `INVALID_CREDENTIALS`.
-- `POST /api/auth/logout` (protected): deletes the active session and clears the cookie; returns `204`.
+- `POST /api/auth/logout` (protected): deletes the active session, closes its local WebSockets, and clears the cookie; returns `204`. Each auth endpoint has its own request budget (`429 RATE_LIMITED`).
 - `GET /api/auth/me` (protected): returns `{ "userId", "username", "activeGameId" }`.
 
 ## 3. Collection & Loadout Endpoints
@@ -66,9 +66,9 @@ This document is the exact wire contract between the Spring Boot backend and the
 Award rewards once, in the same transaction that locks `game_state` with `SELECT ... FOR UPDATE` and transitions an `ACTIVE` game to `FINISHED` or `CONCEDED`. Normal finishes and concessions from inning 2 onward qualify only if the same two players have not already earned rewards together in the previous 24 hours, regardless of home/away order. An unrewarded match does not restart the window.
 
 | Recipient | Cards | Common | Uncommon | Rare | Epic |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Winner | 3 | 40% | 30% | 20% | 10% |
-| Runner-up | 1 | 55% | 25% | 13% | 7% |
+| --------- | ----: | -----: | -------: | ---: | ---: |
+| Winner    |     3 |    40% |      30% |  20% |  10% |
+| Runner-up |     1 |    55% |      25% |  13% |   7% |
 
 Each card independently draws a uniform card type across all six types, and uses `CardGenerator` with a secure random seed persisted in `cards.generation_seed`. Store the card with `origin = 'PROCEDURAL'` and the associated ownership row with `source = 'MATCH_REWARD'` and `reward_game_id = gameId`.
 
@@ -76,26 +76,27 @@ Each card independently draws a uniform card type across all six types, and uses
 
 Authenticated with the `DD_SESSION` cookie during the HTTP upgrade. Sessions are rechecked before routing inbound frames and before sending broadcasts; revoked or expired recipients are closed. Frames are UTF-8 JSON objects shaped as `{ "type": "...", "payload": { ... } }`.
 
+The default limits are 500 connections per server and three per account. A maintenance pass every five seconds closes connections that have not joined an authorized room within 15 seconds, or whose session has expired or been revoked.
+
 Each `onlinePlayers` entry is `{ "userId", "username" }`. Lobby chat requires a nonblank message of at most 500 characters; lobby messages have no associated game and broadcast with `"gameId": null`. Use `WS_ERROR` with `VALIDATION_ERROR` for malformed or unsupported frames and invalid chat text, and `ROOM_ACCESS_DENIED` for denied room access.
 
 ### Client → Server
 
-| `type` | `payload` | Server Action |
-| --- | --- | --- |
-| `JOIN_LOBBY` | `{}` | Enters `IN_LOBBY`; rejects users with an active game; broadcasts presence. |
-| `JOIN_GAME` | `{ "gameId": 42 }` | Verifies participant membership and binds to `game:42`. |
-| `CHAT_SEND` | `{ "roomType": "LOBBY" | "GAME", "gameId": 42, "message": "..." }` | Validates room access, persists, and broadcasts chat. |
+| `type`       | `payload`              | Server Action                                                              |
+| ------------ | ---------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `JOIN_LOBBY` | `{}`                   | Enters `IN_LOBBY`; rejects users with an active game; broadcasts presence. |
+| `JOIN_GAME`  | `{ "gameId": 42 }`     | Verifies participant membership and binds to `game:42`.                    |
+| `CHAT_SEND`  | `{ "roomType": "LOBBY" | "GAME", "gameId": 42, "message": "..." }`                                  | Validates room access, persists, and broadcasts chat. |
 
 ### Server → Client
 
-| `type` | `payload` | Recipients |
-| --- | --- | --- |
-| `PRESENCE_UPDATE` | `{ "onlinePlayers": [ ... ] }` | All lobby sockets |
-| `CHAT_MESSAGE` | `{ "id", "roomType", "gameId", "userId", "username", "message", "createdAt" }` | Target room |
-| `CHALLENGE_RECEIVED` | `{ "challengeId", "challengerId", "challengerUsername", "createdAt" }` | Challenged user |
-| `CHALLENGE_DECLINED` | `{ "challengeId", "challengedUsername" }` | Challenger |
-| `GAME_STARTED` | `{ "gameId": 42 }` | Both participants |
-| `GAME_STATE_UPDATED` | `{ "gameId": 42, "turnNumber": 5 }` | Both participants; triggers REST hydration |
-| `GAME_OVER` | `{ "gameId": 42, "status": "FINISHED" | "CONCEDED", "winnerUserId": 15 }` | Both participants |
-| `WS_ERROR` | `{ "code": "ROOM_ACCESS_DENIED", "message": "..." }` | Originating socket |
-
+| `type`               | `payload`                                                                      | Recipients                                 |
+| -------------------- | ------------------------------------------------------------------------------ | ------------------------------------------ | ----------------- |
+| `PRESENCE_UPDATE`    | `{ "onlinePlayers": [ ... ] }`                                                 | All lobby sockets                          |
+| `CHAT_MESSAGE`       | `{ "id", "roomType", "gameId", "userId", "username", "message", "createdAt" }` | Target room                                |
+| `CHALLENGE_RECEIVED` | `{ "challengeId", "challengerId", "challengerUsername", "createdAt" }`         | Challenged user                            |
+| `CHALLENGE_DECLINED` | `{ "challengeId", "challengedUsername" }`                                      | Challenger                                 |
+| `GAME_STARTED`       | `{ "gameId": 42 }`                                                             | Both participants                          |
+| `GAME_STATE_UPDATED` | `{ "gameId": 42, "turnNumber": 5 }`                                            | Both participants; triggers REST hydration |
+| `GAME_OVER`          | `{ "gameId": 42, "status": "FINISHED"                                          | "CONCEDED", "winnerUserId": 15 }`          | Both participants |
+| `WS_ERROR`           | `{ "code": "ROOM_ACCESS_DENIED", "message": "..." }`                           | Originating socket                         |

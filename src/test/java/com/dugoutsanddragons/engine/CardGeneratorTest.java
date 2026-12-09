@@ -1,9 +1,12 @@
 package com.dugoutsanddragons.engine;
 
-import com.dugoutsanddragons.model.*;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
+
+import com.dugoutsanddragons.model.*;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 class CardGeneratorTest {
     private final CardGenerator generator = new CardGenerator();
@@ -11,7 +14,12 @@ class CardGeneratorTest {
     @Test
     void repeatsSeedAndHonorsBudgetsForEveryCardType() {
         for (CardType type : CardType.values()) {
-            for (CardRarity rarity : List.of(CardRarity.COMMON, CardRarity.UNCOMMON, CardRarity.RARE, CardRarity.EPIC)) {
+            for (CardRarity rarity :
+                    List.of(
+                            CardRarity.COMMON,
+                            CardRarity.UNCOMMON,
+                            CardRarity.RARE,
+                            CardRarity.EPIC)) {
                 int tier = rarity.ordinal();
                 for (long seed = 0; seed < 60; seed++) {
                     var card = generator.generate(type, rarity, seed);
@@ -34,7 +42,8 @@ class CardGeneratorTest {
                     }
                 }
             }
-            assertThatIllegalArgumentException().isThrownBy(() -> generator.generate(type, CardRarity.LEGENDARY, 0));
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> generator.generate(type, CardRarity.LEGENDARY, 0));
         }
     }
 
@@ -48,11 +57,14 @@ class CardGeneratorTest {
     }
 
     private void budget(int tier, int... stats) {
-        assertThat(java.util.Arrays.stream(stats).allMatch(stat -> stat >= 8 && stat <= 18)).isTrue();
+        assertThat(java.util.Arrays.stream(stats).allMatch(stat -> stat >= 8 && stat <= 18))
+                .isTrue();
         assertThat(java.util.Arrays.stream(stats).sum()).isBetween(64 + 5 * tier, 68 + 5 * tier);
     }
 
     private void affixes(int tier, List<CardAffix> affixes) {
-        assertThat(affixes).doesNotHaveDuplicates().hasSizeBetween(Math.max(0, tier - 1), tier == 0 ? 0 : Math.max(1, tier - 1));
+        assertThat(affixes)
+                .doesNotHaveDuplicates()
+                .hasSizeBetween(Math.max(0, tier - 1), tier == 0 ? 0 : Math.max(1, tier - 1));
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.dugoutsanddragons.model.BattedBallTelemetry;
 import com.dugoutsanddragons.model.PlayPayload.SpecialRule;
+
 import org.junit.jupiter.api.Test;
 
 class FieldingResolverTest {
@@ -14,13 +15,19 @@ class FieldingResolverTest {
     void checksHardHitSingleBeforeConsideringDoublePlay() {
         assertThat(resolve(ball(108, 0, 15, 0, 160), new FixedDiceRoller().integers(10), runners))
                 .isEqualTo(FieldingResolver.Outcome.SINGLE);
-        assertThat(resolve(ball(108, 0, 15, 0, 160), new FixedDiceRoller().integers(2, 18), runners))
+        assertThat(
+                        resolve(
+                                ball(108, 0, 15, 0, 160),
+                                new FixedDiceRoller().integers(2, 18),
+                                runners))
                 .isEqualTo(FieldingResolver.Outcome.DOUBLE_PLAY);
     }
 
     @Test
     void hitAndRunPreventsSecondOutAfterFieldingGrounder() {
-        var hitAndRun = new FieldingResolver.Situation(10, 0, 0, true, true, SpecialRule.HIT_AND_RUN, null, null);
+        var hitAndRun =
+                new FieldingResolver.Situation(
+                        10, 0, 0, true, true, SpecialRule.HIT_AND_RUN, null, null);
         assertThat(resolve(ball(90, 0, 15, 0, 140), new FixedDiceRoller().integers(2), hitAndRun))
                 .isEqualTo(FieldingResolver.Outcome.GROUNDOUT);
     }
@@ -44,7 +51,8 @@ class FieldingResolverTest {
     @Test
     void usesPositionSpecificInfielderAndOutfielderDexModifiers() {
         var defense = new FieldingResolver.FieldDefense(0, 0, 0, -2, 4, 4, 0, 0, 0);
-        var situational = new FieldingResolver.Situation(10, 0, 0, false, false, null, null, null, defense);
+        var situational =
+                new FieldingResolver.Situation(10, 0, 0, false, false, null, null, null, defense);
         var shortstopGrounder = new BattedBallTelemetry(90, 0, -10, 2000, 140, 1, 10, 0, -24, 138);
         var thirdBaseGrounder = new BattedBallTelemetry(90, 0, -30, 2000, 140, 1, 10, 0, -70, 121);
         assertThat(resolve(shortstopGrounder, new FixedDiceRoller().integers(14), situational))
@@ -60,12 +68,14 @@ class FieldingResolverTest {
                 .isEqualTo(FieldingResolver.Outcome.SINGLE);
     }
 
-    private FieldingResolver.Outcome resolve(BattedBallTelemetry ball, FixedDiceRoller dice,
-                                            FieldingResolver.Situation situation) {
-        return new FieldingResolver(dice).resolve(ball, BattedBallPhysicsTest.stadium(0, 0), situation);
+    private FieldingResolver.Outcome resolve(
+            BattedBallTelemetry ball, FixedDiceRoller dice, FieldingResolver.Situation situation) {
+        return new FieldingResolver(dice)
+                .resolve(ball, BattedBallPhysicsTest.stadium(0, 0), situation);
     }
 
-    private BattedBallTelemetry ball(double ev, double launch, double carry, double height, double y) {
+    private BattedBallTelemetry ball(
+            double ev, double launch, double carry, double height, double y) {
         return new BattedBallTelemetry(ev, launch, 0, 2000, carry, 1, 10, height, 0, y);
     }
 }

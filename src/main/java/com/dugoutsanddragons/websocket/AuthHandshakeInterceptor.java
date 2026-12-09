@@ -4,8 +4,9 @@ import com.dugoutsanddragons.config.AppProperties;
 import com.dugoutsanddragons.exception.UnauthorizedException;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.AuthService;
+
 import jakarta.servlet.http.Cookie;
-import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
@@ -13,6 +14,8 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+
+import java.util.Map;
 
 @Component
 public class AuthHandshakeInterceptor implements HandshakeInterceptor {
@@ -22,16 +25,19 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
     private final AppProperties properties;
     private final GameWebSocketHandler webSocketHandler;
 
-    public AuthHandshakeInterceptor(AuthService auth, AppProperties properties,
-                                    GameWebSocketHandler webSocketHandler) {
+    public AuthHandshakeInterceptor(
+            AuthService auth, AppProperties properties, GameWebSocketHandler webSocketHandler) {
         this.auth = auth;
         this.properties = properties;
         this.webSocketHandler = webSocketHandler;
     }
 
     @Override
-    public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
-                                   WebSocketHandler handler, Map<String, Object> attributes) {
+    public boolean beforeHandshake(
+            ServerHttpRequest request,
+            ServerHttpResponse response,
+            WebSocketHandler handler,
+            Map<String, Object> attributes) {
         if (webSocketHandler.isAtCapacity()) {
             response.setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
             return false;
@@ -39,6 +45,10 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
         String token = cookieToken(request);
         try {
             User user = auth.resolve(token);
+            if (webSocketHandler.isAccountAtCapacity(user.id())) {
+                response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+                return false;
+            }
             attributes.put("userId", user.id());
             attributes.put("username", user.username());
             attributes.put(SESSION_TOKEN, token);
@@ -50,8 +60,11 @@ public class AuthHandshakeInterceptor implements HandshakeInterceptor {
     }
 
     @Override
-    public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
-                               WebSocketHandler handler, Exception failure) {
+    public void afterHandshake(
+            ServerHttpRequest request,
+            ServerHttpResponse response,
+            WebSocketHandler handler,
+            Exception failure) {
         // Authentication is complete before the upgrade.
     }
 

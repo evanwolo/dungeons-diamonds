@@ -1,3 +1,6 @@
 package com.dugoutsanddragons.model;
 
-public enum PitchPrediction { FASTBALL, OFFSPEED }
+public enum PitchPrediction {
+    FASTBALL,
+    OFFSPEED
+}

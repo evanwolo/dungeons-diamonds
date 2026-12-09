@@ -4,7 +4,7 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: '17 8 * * 1'
+    - cron: "17 8 * * 1"
 
 permissions:
   contents: read
@@ -20,10 +20,10 @@ jobs:
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '22'
+          node-version: "22"
       - run: mvn -B -ntp verify
       - run: node --experimental-vm-modules --test src/test/js/*.test.mjs
       - name: Build and scan the runtime image
@@ -34,3 +34,24 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/dd-image:/scan:ro" \
             aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /scan/app.tar
+      - name: Report database image vulnerabilities
+        shell: bash
+        env:
+          MYSQL_PASSWORD: ci-config-only
+          MYSQL_ROOT_PASSWORD: ci-config-only-root
+        run: |
+          db_image="$(docker compose config --images db)"
+          docker pull "$db_image"
+          mkdir -p "$RUNNER_TEMP/dd-db-image"
+          docker save "$db_image" -o "$RUNNER_TEMP/dd-db-image/db.tar"
+          docker run --rm -v "$RUNNER_TEMP/dd-db-image:/scan:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --scanners vuln --severity HIGH,CRITICAL --format table --input /scan/db.tar \
+            | tee "$RUNNER_TEMP/dd-db-image/results.txt"
+          {
+            echo '### Database image scan (reported, not gated)'
+            docker image inspect "$db_image" --format '{{join .RepoDigests ", "}}'
+            echo '<pre>'
+            cat "$RUNNER_TEMP/dd-db-image/results.txt"
+            echo '</pre>'
+          } >> "$GITHUB_STEP_SUMMARY"

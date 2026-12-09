@@ -6,16 +6,16 @@
 
 ### Stack & Rationale
 
-| Layer | Technology | Rationale |
-| :--- | :--- | :--- |
-| **Backend Runtime** | Java 21 + Spring Boot 4.2 (Maven) | Strong typing for card payloads, state machines, and physics math; clean layered packaging. |
-| **Web & REST** | `spring-boot-starter-webmvc` | Standard REST controllers, Jackson JSON serialization, and `HandlerInterceptor` session enforcement. |
-| **Database Access** | `spring-boot-starter-jdbc` + MySQL Connector/J | Direct `JdbcTemplate` usage guarantees 100% explicit prepared statements (`?` placeholders) with zero hidden ORM SQL generation. |
-| **Password Hashing** | `spring-security-crypto` *(standalone, no filter chain)* | Provides `BCryptPasswordEncoder` without introducing opaque Spring Security filter chains, keeping custom session and registration nonce logic fully transparent for code review. |
-| **Real-Time Comms** | `spring-boot-starter-websocket` *(raw `TextWebSocketHandler`)* | Lightweight bidirectional JSON messaging for lobby/game chat, presence updates, challenge notifications, and state sync pings without STOMP/SockJS overhead or third-party chat libraries. |
-| **Database** | MySQL 8.x | Relational persistence for accounts, sessions, nonces, unified card catalog, user collections, loadouts, challenges, matches, authoritative game state, event logs, and chat history. |
-| **Frontend** | Vanilla HTML5, CSS3, ES6 Modules, SVG 1.1 | Zero build-step friction; direct DOM control over parametric SVG stadium rendering and animations across Chrome, Firefox, Safari, and Edge. |
-| **Testing** | JUnit 5 + Spring Boot Test (+ H2 in MySQL compatibility mode for isolated DB tests) | Deterministic pure-Java unit tests for the game engine and integration tests for security/nonce/API flows. |
+| Layer                | Technology                                                                          | Rationale                                                                                                                                                                                  |
+| :------------------- | :---------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend Runtime**  | Java 21 + Spring Boot 4.2 (Maven)                                                   | Strong typing for card payloads, state machines, and physics math; clean layered packaging.                                                                                                |
+| **Web & REST**       | `spring-boot-starter-webmvc`                                                        | Standard REST controllers, Jackson JSON serialization, and `HandlerInterceptor` session enforcement.                                                                                       |
+| **Database Access**  | `spring-boot-starter-jdbc` + MySQL Connector/J                                      | Direct `JdbcTemplate` usage guarantees 100% explicit prepared statements (`?` placeholders) with zero hidden ORM SQL generation.                                                           |
+| **Password Hashing** | `spring-security-crypto` _(standalone, no filter chain)_                            | Provides `BCryptPasswordEncoder` without introducing opaque Spring Security filter chains, keeping custom session and registration nonce logic fully transparent for code review.          |
+| **Real-Time Comms**  | `spring-boot-starter-websocket` _(raw `TextWebSocketHandler`)_                      | Lightweight bidirectional JSON messaging for lobby/game chat, presence updates, challenge notifications, and state sync pings without STOMP/SockJS overhead or third-party chat libraries. |
+| **Database**         | MySQL 8.x                                                                           | Relational persistence for accounts, sessions, nonces, unified card catalog, user collections, loadouts, challenges, matches, authoritative game state, event logs, and chat history.      |
+| **Frontend**         | Vanilla HTML5, CSS3, ES6 Modules, SVG 1.1                                           | Zero build-step friction; direct DOM control over parametric SVG stadium rendering and animations across Chrome, Firefox, Safari, and Edge.                                                |
+| **Testing**          | JUnit 5 + Spring Boot Test (+ H2 in MySQL compatibility mode for isolated DB tests) | Deterministic pure-Java unit tests for the game engine and integration tests for security/nonce/API flows.                                                                                 |
 
 ---
 
@@ -148,7 +148,7 @@ Dependency flow is strictly unidirectional:
 - `controller` -> `service`
 - `websocket` -> `service`
 - `service` -> `repository`, `engine`
-- `engine` -> `model`, `exception` *(pure Java only)*
+- `engine` -> `model`, `exception` _(pure Java only)_
 - `repository` -> `model`
 
 ### Layer Contracts

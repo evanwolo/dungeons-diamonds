@@ -1,22 +1,21 @@
 package com.dugoutsanddragons;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.dugoutsanddragons.config.AppProperties;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 class DugoutsAndDragonsApplicationTests {
 
-    @Autowired
-    private AppProperties appProperties;
+    @Autowired private AppProperties appProperties;
 
-    @MockitoBean
-    private JdbcTemplate jdbcTemplate;
+    @MockitoBean private JdbcTemplate jdbcTemplate;
 
     @Test
     void contextLoadsWithCommitOneDefaults() {
