@@ -28,6 +28,10 @@ public class NonceRepository {
         jdbcTemplate.update("UPDATE registration_nonces SET used = TRUE WHERE nonce_token = ?", nonce);
     }
 
+    public void purgeExpired(Instant now) {
+        jdbcTemplate.update("DELETE FROM registration_nonces WHERE expires_at <= ?", now);
+    }
+
     public record NonceRecord(String nonce, String ipAddress, String userAgent, Instant expiresAt, boolean used) {
     }
 }

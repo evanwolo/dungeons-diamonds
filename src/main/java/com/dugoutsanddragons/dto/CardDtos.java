@@ -19,8 +19,8 @@ public final class CardDtos {
     }
 
     public enum SlotType {
-        BATTER(CardType.BATTER, 4), PITCHER(CardType.PITCHER, 1), PITCH(CardType.PITCH, 4),
-        EQUIPMENT(CardType.EQUIPMENT, 10), STADIUM(CardType.STADIUM, 1), TACTICAL_DECK(CardType.PLAY, 10);
+        BATTER(CardType.BATTER, 8), PITCHER(CardType.PITCHER, 1), PITCH(CardType.PITCH, 4),
+        EQUIPMENT(CardType.EQUIPMENT, 18), STADIUM(CardType.STADIUM, 1), TACTICAL_DECK(CardType.PLAY, 10);
 
         private final CardType cardType;
         private final int capacity;
@@ -37,4 +37,7 @@ public final class CardDtos {
     public record Slot(SlotType slotType, Integer slotIndex, Long cardId, Long attachedToCardId) {}
     public record LoadoutRequest(List<Slot> slots) {}
     public record LoadoutResponse(int totalCost, int maxCost, List<Slot> slots) {}
+    public record DeckRequest(String name, List<Slot> slots, Boolean activate) {}
+    public record DeckResponse(long id, String name, boolean active, int totalCost, int maxCost, List<Slot> slots) {}
+    public record DeckListResponse(Long activeDeckId, int maxCost, List<DeckResponse> decks) {}
 }

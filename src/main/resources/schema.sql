@@ -57,6 +57,31 @@ CREATE TABLE IF NOT EXISTS user_loadout_slots (
     INDEX idx_loadout_user (user_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS user_decks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(64) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_decks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_decks_user (user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS user_deck_slots (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    deck_id BIGINT NOT NULL,
+    slot_type ENUM('BATTER', 'PITCHER', 'PITCH', 'EQUIPMENT', 'STADIUM', 'TACTICAL_DECK') NOT NULL,
+    slot_index INT NOT NULL,
+    card_id BIGINT NOT NULL,
+    attached_to_card_id BIGINT NULL,
+    CONSTRAINT fk_deck_slots_deck FOREIGN KEY (deck_id) REFERENCES user_decks(id) ON DELETE CASCADE,
+    CONSTRAINT fk_deck_slots_card FOREIGN KEY (card_id) REFERENCES cards(id),
+    CONSTRAINT fk_deck_slots_attached FOREIGN KEY (attached_to_card_id) REFERENCES cards(id),
+    UNIQUE KEY uk_deck_slot (deck_id, slot_type, slot_index),
+    INDEX idx_deck_slots_deck (deck_id)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS challenges (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     challenger_id BIGINT NOT NULL,

@@ -8,8 +8,8 @@
 
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
-| **Backend Runtime** | Java 21 + Spring Boot 3.x (Maven) | Strong typing for card payloads, state machines, and physics math; clean layered packaging. |
-| **Web & REST** | `spring-boot-starter-web` | Standard REST controllers, Jackson JSON serialization, and `HandlerInterceptor` session enforcement. |
+| **Backend Runtime** | Java 21 + Spring Boot 4.2 (Maven) | Strong typing for card payloads, state machines, and physics math; clean layered packaging. |
+| **Web & REST** | `spring-boot-starter-webmvc` | Standard REST controllers, Jackson JSON serialization, and `HandlerInterceptor` session enforcement. |
 | **Database Access** | `spring-boot-starter-jdbc` + MySQL Connector/J | Direct `JdbcTemplate` usage guarantees 100% explicit prepared statements (`?` placeholders) with zero hidden ORM SQL generation. |
 | **Password Hashing** | `spring-security-crypto` *(standalone, no filter chain)* | Provides `BCryptPasswordEncoder` without introducing opaque Spring Security filter chains, keeping custom session and registration nonce logic fully transparent for code review. |
 | **Real-Time Comms** | `spring-boot-starter-websocket` *(raw `TextWebSocketHandler`)* | Lightweight bidirectional JSON messaging for lobby/game chat, presence updates, challenge notifications, and state sync pings without STOMP/SockJS overhead or third-party chat libraries. |

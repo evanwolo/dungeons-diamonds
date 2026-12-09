@@ -4,8 +4,8 @@ import com.dugoutsanddragons.model.Session;
 import com.dugoutsanddragons.repository.GameRepository;
 import com.dugoutsanddragons.repository.SessionRepository;
 import com.dugoutsanddragons.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -105,7 +105,7 @@ class LobbyMatchIntegrationTest {
                 """, game)).containsEntry("current_turn_user_id", home.id).containsEntry("inning", 1)
                 .containsEntry("half", "TOP").containsEntry("turn_phase", "AWAITING_PITCH");
         assertThat(count("SELECT COUNT(*) FROM games WHERE home_user_id = ?", home.id)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM game_rosters WHERE game_id = ?", game)).isEqualTo(20);
+        assertThat(count("SELECT COUNT(*) FROM game_rosters WHERE game_id = ?", game)).isEqualTo(28);
         for (Peer player : List.of(home, away)) {
             assertThat(count("SELECT COUNT(*) FROM game_tactical_cards WHERE game_id = ? AND user_id = ? AND zone = ?",
                     game, player.id, "HAND")).isEqualTo(3);

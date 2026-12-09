@@ -3,9 +3,9 @@ package com.dugoutsanddragons.controller;
 import com.dugoutsanddragons.model.Session;
 import com.dugoutsanddragons.repository.SessionRepository;
 import com.dugoutsanddragons.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Map;
@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -51,11 +51,11 @@ class LoadoutControllerTest {
                 .andExpect(status().isCreated())).path("userId").asLong();
         Cookie cookie = session(userId);
         var loadout = loadout(cookie);
-        assertThat(loadout.path("totalCost").asInt()).isEqualTo(21);
-        assertThat(loadout.path("maxCost").asInt()).isEqualTo(30);
-        assertThat(loadout.path("slots")).hasSize(17);
+        assertThat(loadout.path("totalCost").asInt()).isEqualTo(25);
+        assertThat(loadout.path("maxCost").asInt()).isEqualTo(40);
+        assertThat(loadout.path("slots")).hasSize(21);
         var collection = json(mvc.perform(get("/api/cards").cookie(cookie)).andExpect(status().isOk()));
-        assertThat(collection).hasSize(23);
+        assertThat(collection).hasSize(27);
         assertThat(entries(collection).filter(card -> "RARE".equals(card.path("rarity").asText())
                 && "PITCH".equals(card.path("cardType").asText())).count()).isEqualTo(1);
         assertThat(entries(collection).filter(card -> "UNCOMMON".equals(card.path("rarity").asText())).count())
@@ -65,7 +65,7 @@ class LoadoutControllerTest {
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM cards c JOIN user_cards u ON c.id = u.card_id
                 WHERE u.user_id = ? AND c.origin = ? AND c.generation_seed IS NOT NULL
-                """, Integer.class, userId, "PROCEDURAL")).isEqualTo(16);
+                """, Integer.class, userId, "PROCEDURAL")).isEqualTo(20);
     }
 
     @Test
@@ -75,16 +75,16 @@ class LoadoutControllerTest {
         var one = CompletableFuture.runAsync(() -> restore(first));
         var two = CompletableFuture.runAsync(() -> restore(first));
         CompletableFuture.allOf(one, two).get(15, TimeUnit.SECONDS);
-        assertThat(grants(restoreId)).isEqualTo(23);
+        assertThat(grants(restoreId)).isEqualTo(27);
         restore(first);
-        assertThat(grants(restoreId)).isEqualTo(23);
+        assertThat(grants(restoreId)).isEqualTo(27);
 
         long loginId = users.insert("loginuser", new BCryptPasswordEncoder().encode("correct horse"));
         assertThat(grants(loginId)).isZero();
         mvc.perform(post("/api/auth/login").contentType("application/json")
                 .content("{\"username\":\"loginuser\",\"password\":\"correct horse\"}"))
                 .andExpect(status().isOk()).andExpect(cookie().exists("DD_SESSION"));
-        assertThat(grants(loginId)).isEqualTo(23);
+        assertThat(grants(loginId)).isEqualTo(27);
 
         long nonEmptyId = users.insert("notempty", "unused");
         jdbc.update("INSERT INTO user_cards (user_id, card_id, source) VALUES (?, ?, ?)", nonEmptyId, 1L, "BASIC_GRANT");
@@ -116,7 +116,7 @@ class LoadoutControllerTest {
         invalid(browser, basicPlay);
 
         long pitcher = slot(baseline.path("slots"), "PITCHER", 0).path("cardId").asLong();
-        jdbc.update("UPDATE cards SET loadout_cost = ? WHERE id = ?", 12, pitcher);
+        jdbc.update("UPDATE cards SET loadout_cost = ? WHERE id = ?", 20, pitcher);
         invalid(browser, baseline.path("slots"));
         jdbc.update("UPDATE cards SET loadout_cost = ? WHERE id = ?", 2, pitcher);
         assertThat(loadout(browser)).isEqualTo(baseline);
@@ -128,6 +128,86 @@ class LoadoutControllerTest {
         assertThat(slot(saved.path("slots"), "PITCH", 3).path("cardId").asLong())
                 .isEqualTo(slot(baseline.path("slots"), "PITCH", 0).path("cardId").asLong());
         assertThat(loadout(browser)).isEqualTo(saved);
+    }
+
+    @Test
+    void savesAndSelectsDecksForMatches() throws Exception {
+        long userId = users.insert("deckbuilder", "unused");
+        Cookie cookie = session(userId);
+        restore(cookie);
+
+        var initialList = json(mvc.perform(get("/api/decks").cookie(cookie)).andExpect(status().isOk()));
+        assertThat(initialList.path("decks")).hasSize(1);
+        long starterDeckId = initialList.path("decks").get(0).path("id").asLong();
+        assertThat(initialList.path("activeDeckId").asLong()).isEqualTo(starterDeckId);
+        assertThat(initialList.path("decks").get(0).path("name").asText()).isEqualTo("Starter Roster");
+
+        JsonNode swappedSlots = initialList.path("decks").get(0).path("slots").deepCopy();
+        long originalPitch0 = slot(swappedSlots, "PITCH", 0).path("cardId").asLong();
+        long originalPitch1 = slot(swappedSlots, "PITCH", 1).path("cardId").asLong();
+        slot(swappedSlots, "PITCH", 0).put("cardId", originalPitch1);
+        slot(swappedSlots, "PITCH", 1).put("cardId", originalPitch0);
+
+        var created = json(mvc.perform(post("/api/decks").cookie(cookie).contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of(
+                        "name", "Speedball Alt",
+                        "slots", swappedSlots,
+                        "activate", false))))
+                .andExpect(status().isCreated()));
+        long altDeckId = created.path("id").asLong();
+        assertThat(created.path("active").asBoolean()).isFalse();
+        assertThat(loadout(cookie).path("slots")).isEqualTo(initialList.path("decks").get(0).path("slots"));
+
+        var selectedList = json(mvc.perform(post("/api/decks/" + altDeckId + "/select").cookie(cookie))
+                .andExpect(status().isOk()));
+        assertThat(selectedList.path("activeDeckId").asLong()).isEqualTo(altDeckId);
+        assertThat(slot(loadout(cookie).path("slots"), "PITCH", 0).path("cardId").asLong()).isEqualTo(originalPitch1);
+
+        var updatedAlt = json(mvc.perform(put("/api/decks/" + altDeckId).cookie(cookie).contentType("application/json")
+                .content(mapper.writeValueAsString(Map.of(
+                        "name", "Speedball v2",
+                        "slots", swappedSlots,
+                        "activate", true))))
+                .andExpect(status().isOk()));
+        assertThat(updatedAlt.path("name").asText()).isEqualTo("Speedball v2");
+
+        mvc.perform(delete("/api/decks/" + altDeckId).cookie(cookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_LOADOUT"));
+
+        var afterDelete = json(mvc.perform(delete("/api/decks/" + starterDeckId).cookie(cookie))
+                .andExpect(status().isOk()));
+        assertThat(afterDelete.path("decks")).hasSize(1);
+        assertThat(afterDelete.path("decks").get(0).path("id").asLong()).isEqualTo(altDeckId);
+    }
+
+    @Test
+    void backfillsLegacyFourBatterStarterAccountToEightBatters() throws Exception {
+        long legacyId = users.insert("legacyuser", "unused");
+        Cookie cookie = session(legacyId);
+        restore(cookie);
+
+        // Simulate an account created before the 8-batter update: keep only 4 batters and 4 batter slots.
+        var fullSlots = loadout(cookie).path("slots");
+        var removedBatterIds = entries(fullSlots)
+                .filter(s -> "BATTER".equals(s.path("slotType").asText()) && s.path("slotIndex").asInt() >= 4)
+                .map(s -> s.path("cardId").asLong())
+                .toList();
+        assertThat(removedBatterIds).hasSize(4);
+        for (long cardId : removedBatterIds) {
+            jdbc.update("DELETE FROM user_loadout_slots WHERE user_id = ? AND card_id = ?", legacyId, cardId);
+            jdbc.update("DELETE FROM user_deck_slots WHERE card_id = ?", cardId);
+            jdbc.update("DELETE FROM user_cards WHERE user_id = ? AND card_id = ?", legacyId, cardId);
+        }
+
+        restore(cookie);
+        var fixedLoadout = loadout(cookie);
+        assertThat(entries(fixedLoadout.path("slots"))
+                .filter(s -> "BATTER".equals(s.path("slotType").asText())).count()).isEqualTo(8);
+
+        var fixedDecks = json(mvc.perform(get("/api/decks").cookie(cookie)).andExpect(status().isOk()));
+        assertThat(entries(fixedDecks.path("decks").get(0).path("slots"))
+                .filter(s -> "BATTER".equals(s.path("slotType").asText())).count()).isEqualTo(8);
     }
 
     private void invalid(Cookie cookie, JsonNode slots) throws Exception {

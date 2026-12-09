@@ -19,6 +19,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
+        session.setTextMessageSizeLimit(8 * 1024);
         session.getAttributes().put(OUTBOUND_SESSION,
                 new ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024));
     }

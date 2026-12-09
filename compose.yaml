@@ -1,0 +1,65 @@
+name: dugouts-and-dragons
+
+services:
+  db:
+    image: mysql:8.4
+    command: ["--require-secure-transport=ON"]
+    container_name: dd-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dugouts_and_dragons}
+      MYSQL_USER: ${MYSQL_USER:-dugouts}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dd-app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DD_DB_URL: "${DD_DB_URL:-jdbc:mysql://db:3306/${MYSQL_DATABASE:-dugouts_and_dragons}?sslMode=REQUIRED&serverTimezone=UTC}"
+      DD_DB_USERNAME: ${MYSQL_USER:-dugouts}
+      DD_DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      SPRING_SQL_INIT_MODE: ${SPRING_SQL_INIT_MODE:-always}
+      DD_BIND_ADDRESS: 0.0.0.0
+      DD_SECURE_COOKIES: ${DD_SECURE_COOKIES:-false}
+      DD_PUBLIC_ORIGIN: ${DD_PUBLIC_ORIGIN:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:8080"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  mysql_data:

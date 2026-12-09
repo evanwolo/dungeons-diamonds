@@ -5,14 +5,14 @@ import com.dugoutsanddragons.repository.CardRepository;
 import com.dugoutsanddragons.repository.SessionRepository;
 import com.dugoutsanddragons.repository.UserRepository;
 import com.dugoutsanddragons.service.AuthService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -109,6 +109,17 @@ class GameControllerIntegrationTest {
         mvc.perform(get(path(game, "state")).cookie(fixture.home())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.postMatchRewards.length()").value(1));
         assertThat(rewardCount(game)).isEqualTo(4);
+
+        jdbc.update("INSERT INTO games (home_user_id, away_user_id, stadium_card_id) VALUES (?, ?, ?)",
+                fixture.awayId(), fixture.homeId(), 7L);
+        long rematch = jdbc.queryForObject("SELECT id FROM games WHERE home_user_id = ? AND away_user_id = ?",
+                Long.class, fixture.awayId(), fixture.homeId());
+        jdbc.update("""
+                INSERT INTO game_state (game_id, inning, current_turn_user_id, home_pitcher_stamina, away_pitcher_stamina)
+                VALUES (?, 2, ?, 75, 75)
+                """, rematch, fixture.awayId());
+        mvc.perform(post(path(rematch, "concede")).cookie(fixture.away())).andExpect(status().isOk());
+        assertThat(rewardCount(rematch)).isZero();
 
         Fixture early = fixture("early");
         mvc.perform(post(path(early.id(), "concede")).cookie(early.home())).andExpect(status().isOk());

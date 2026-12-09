@@ -23,7 +23,9 @@ public class NonceService {
 
     @Transactional
     public NonceIssue issue(String ipAddress, String userAgent) {
-        String nonce = HexFormat.of().formatHex(secureRandom.generateSeed(32));
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        String nonce = HexFormat.of().formatHex(bytes);
         Instant expiresAt = Instant.now().plus(properties.registrationNonceTtlMinutes(), ChronoUnit.MINUTES);
         nonceRepository.insert(nonce, bounded(ipAddress, 64), bounded(userAgent, 512), expiresAt);
         return new NonceIssue(nonce, expiresAt);

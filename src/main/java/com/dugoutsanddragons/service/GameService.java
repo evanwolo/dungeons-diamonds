@@ -20,6 +20,8 @@ import com.dugoutsanddragons.repository.GameRepository.GameRow;
 import com.dugoutsanddragons.repository.GameRepository.RosterSlot;
 import com.dugoutsanddragons.repository.GameRepository.TacticalCard;
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,12 +98,20 @@ public class GameService {
                 event.outcomeCode(), event.outcomeText())).toList();
         var rewards = active ? List.<OwnedCard>of() : cards.findRewards(gameId, viewerId).stream()
                 .map(OwnedCard::from).toList();
+        var runners = new BaseRunners(
+                runnerCard(offense, state.bases().first()),
+                runnerCard(offense, state.bases().second()),
+                runnerCard(offense, state.bases().third()));
+        var fielders = defense.lineup().stream().limit(8).map(this::activeCard).toList();
+        var battingLineup = offense.lineup().stream().map(this::activeCard).toList();
         return new StateView(gameId, state.status(), state.winnerUserId(), game.homeUserId(), game.awayUserId(),
                 state.totalInnings(), state.turnNumber(), state.inning(), state.half(), state.currentTurnUserId(),
                 active ? state.phase() : null, state.outs(), state.balls(), state.strikes(), state.homeScore(),
-                state.awayScore(), state.bases(), OwnedCard.from(match.stadium()), activeCard(batter), activeCard(pitcher),
-                new Stamina(pitchingState.pitcherStamina(), pitcher.maxStamina()), home ? ViewerSide.HOME : ViewerSide.AWAY,
-                active && state.currentTurnUserId() == viewerId, arsenal, basics, hand, hint, latest, history, rewards);
+                state.awayScore(), state.bases(), runners, OwnedCard.from(match.stadium()), activeCard(batter),
+                activeCard(pitcher), fielders, battingLineup, battingState.batterIndex(),
+                new Stamina(pitchingState.pitcherStamina(), pitcher.maxStamina()),
+                home ? ViewerSide.HOME : ViewerSide.AWAY, active && state.currentTurnUserId() == viewerId,
+                arsenal, basics, hand, hint, latest, history, rewards);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -155,7 +165,7 @@ public class GameService {
 
     private void complete(GameRow game, GameState.Status status, long winner, boolean eligible) {
         if (!games.finishActiveGame(game.id(), status, winner)) throw new GameFinishedException();
-        if (eligible) {
+        if (eligible && !games.hasRecentRewardedMatch(game, Instant.now().minus(1, ChronoUnit.DAYS))) {
             long runnerUp = winner == game.homeUserId() ? game.awayUserId() : game.homeUserId();
             grantPack(game.id(), winner, 3, WINNER_CUTOFFS);
             grantPack(game.id(), runnerUp, 1, RUNNER_UP_CUTOFFS);
@@ -180,10 +190,18 @@ public class GameService {
         return switch (request.actionType()) {
             case PITCH -> {
                 if (request.pitchCardId() == null) throw new InvalidPhaseActionException();
-                yield new GameEngine.PitchMove(request.pitchCardId(), request.playCardId());
+                Integer row = request.targetRow();
+                Integer col = request.targetCol();
+                if ((row == null) != (col == null)) throw new InvalidPhaseActionException();
+                if (row != null && (row < 1 || row > 3 || col < 1 || col > 3)) {
+                    throw new InvalidPhaseActionException();
+                }
+                yield new GameEngine.PitchMove(request.pitchCardId(), request.playCardId(), row, col);
             }
             case BATTER_ACTION -> {
-                if (request.pitchCardId() != null) throw new InvalidPhaseActionException();
+                if (request.pitchCardId() != null || request.targetRow() != null || request.targetCol() != null) {
+                    throw new InvalidPhaseActionException();
+                }
                 yield new GameEngine.BatterAction(request.playCardId());
             }
         };
@@ -209,12 +227,17 @@ public class GameService {
 
     private GameEngine.Team team(long userId, List<RosterSlot> roster, Map<Long, Card> cardsById) {
         var slots = roster.stream().filter(slot -> slot.userId() == userId).toList();
-        var lineup = slots.stream().filter(slot -> "BATTER".equals(slot.slotType()))
+        var batters = slots.stream().filter(slot -> "BATTER".equals(slot.slotType()))
+                .sorted(java.util.Comparator.comparingInt(RosterSlot::slotIndex))
                 .map(slot -> player(slot.cardId(), slots, cardsById)).toList();
-        long pitcher = slots.stream().filter(slot -> "PITCHER".equals(slot.slotType())).findFirst().orElseThrow().cardId();
+        long pitcherId = slots.stream().filter(slot -> "PITCHER".equals(slot.slotType())).findFirst().orElseThrow().cardId();
+        var pitcher = player(pitcherId, slots, cardsById);
+        var lineup = new java.util.ArrayList<MatchupResolver.Player>(batters.size() + 1);
+        lineup.addAll(batters);
+        lineup.add(pitcher);
         var arsenal = slots.stream().filter(slot -> "PITCH".equals(slot.slotType()))
                 .map(slot -> cardsById.get(slot.cardId())).toList();
-        return new GameEngine.Team(userId, lineup, player(pitcher, slots, cardsById), arsenal, List.of());
+        return new GameEngine.Team(userId, lineup, pitcher, arsenal, List.of());
     }
 
     private MatchupResolver.Player player(long id, List<RosterSlot> slots, Map<Long, Card> cardsById) {
@@ -238,6 +261,15 @@ public class GameService {
         for (Card card : state.hand()) games.saveTacticalCard(gameId, userId, card.id(), "HAND", index++);
         for (Card card : state.deck()) games.saveTacticalCard(gameId, userId, card.id(), "DECK", index++);
         for (Card card : state.discard()) games.saveTacticalCard(gameId, userId, card.id(), "DISCARD", index++);
+    }
+
+    private ActiveCard runnerCard(GameEngine.Team offense, Long cardId) {
+        if (cardId == null) return null;
+        return offense.lineup().stream()
+                .filter(player -> player.card().id() == cardId)
+                .findFirst()
+                .map(this::activeCard)
+                .orElse(null);
     }
 
     private ActiveCard activeCard(MatchupResolver.Player player) {

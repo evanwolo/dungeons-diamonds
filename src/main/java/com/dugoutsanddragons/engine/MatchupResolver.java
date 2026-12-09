@@ -37,6 +37,18 @@ public final class MatchupResolver {
                     : calculator.effectiveStats((PitcherPayload) card.payload(), gear());
         }
 
+        boolean hasAffix(CardAffix affix) {
+            return card.payload() instanceof BatterPayload batter
+                    ? batter.affixes().contains(affix)
+                    : ((PitcherPayload) card.payload()).affixes().contains(affix);
+        }
+
+        BatterPayload.Handedness handedness() {
+            return card.payload() instanceof BatterPayload batter
+                    ? batter.handedness()
+                    : ((PitcherPayload) card.payload()).handedness();
+        }
+
         boolean gearHasAffix(CardAffix affix) {
             return gear().stream().anyMatch(item -> item.affixes().contains(affix));
         }
@@ -62,6 +74,12 @@ public final class MatchupResolver {
 
     public PitchResult resolvePitch(Player pitcher, Card pitchCard, Card playCard,
                                     StadiumPayload stadium, int stamina) {
+        return resolvePitch(pitcher, pitchCard, playCard, stadium, stamina, null, null);
+    }
+
+    public PitchResult resolvePitch(Player pitcher, Card pitchCard, Card playCard,
+                                    StadiumPayload stadium, int stamina,
+                                    Integer targetRow, Integer targetCol) {
         var grip = (PitchPayload) pitchCard.payload();
         var play = (PlayPayload) playCard.payload();
         var effective = pitcher.effectiveStats(stats);
@@ -86,9 +104,12 @@ public final class MatchupResolver {
         int command = raw + modifier(effective.wis()) + grip.commandMod() + play.commandMod()
                 + commandBonus - fatigue.penalty();
         Location location = locate(raw, command, play.playCode(), pitcher.card().traitCode() == PAINT_THE_BLACK);
+        boolean hasShadowTarget = targetRow != null && targetCol != null
+                && targetRow >= 1 && targetRow <= 3 && targetCol >= 1 && targetCol <= 3
+                && !(targetRow == 2 && targetCol == 2);
         int[] cell = switch (location.zone()) {
             case HEART -> new int[]{2, 2};
-            case DOTTED, SHADOW -> SHADOW[dice.nextInt(SHADOW.length)];
+            case DOTTED, SHADOW -> hasShadowTarget ? new int[]{targetRow, targetCol} : SHADOW[dice.nextInt(SHADOW.length)];
             case CHASE -> CHASE[dice.nextInt(CHASE.length)];
             case BALL, WILD_PITCH -> CORNERS[dice.nextInt(CORNERS.length)];
         };
@@ -139,7 +160,6 @@ public final class MatchupResolver {
         }
 
         var grip = (PitchPayload) pitchCard.payload();
-        var hitter = (BatterPayload) batter.card().payload();
         var thrower = (PitcherPayload) pitcher.card().payload();
         int stuffDie = dice.rollD20();
         int swingDie = dice.rollD20();
@@ -181,8 +201,8 @@ public final class MatchupResolver {
         if (context.outs() == 2 || context.scoringPosition()) {
             swing += modifier(batting.cha()) + (context.homeBatting() ? stadium.homeCrowdChaMod() : 0);
         }
-        if (context.outs() == 2 && hitter.affixes().contains(CLUTCH_TWO_OUTS)) swing++;
-        if (grip.pitchClass() == FASTBALL && hitter.affixes().contains(FASTBALL_HUNTER)) swing++;
+        if (context.outs() == 2 && batter.hasAffix(CLUTCH_TWO_OUTS)) swing++;
+        if (grip.pitchClass() == FASTBALL && batter.hasAffix(FASTBALL_HUNTER)) swing++;
 
         double evBonus = 0;
         if (offense.specialRule() == SpecialRule.AMBUSH_FASTBALL) {
@@ -203,9 +223,9 @@ public final class MatchupResolver {
         if (result == PlateResult.CONTACT) {
             double equipmentEv = batter.gear().stream().mapToDouble(EquipmentPayload::evBonusMph).sum();
             contact = new BattedBallPhysics.Contact(pitch.velocityMph(), pitch.spinRpm(), pitch.row(),
-                    grip.vBreakIn(), bottomFallsOut, modifier(batting.str()), hitter.handedness(),
+                    grip.vBreakIn(), bottomFallsOut, modifier(batting.str()), batter.handedness(),
                     margin, offense, equipmentEv, evBonus, batter.gearHasAffix(BARREL_SWEET_SPOT),
-                    hitter.affixes().contains(GAP_POWER));
+                    batter.hasAffix(GAP_POWER));
         }
         return new SwingResult(result, stuffDie, stuff, swingDie, swing, null, null, calledShot, contact);
     }

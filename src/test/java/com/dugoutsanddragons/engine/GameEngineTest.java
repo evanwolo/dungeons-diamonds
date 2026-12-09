@@ -87,6 +87,42 @@ class GameEngineTest {
         assertThat(result.state().balls()).isEqualTo(1);
     }
 
+    @Test
+    void pitcherBatsNinthInFullNinePlayerLineupAndWrapsToLeadoff() {
+        var engine = new GameEngine(new FixedDiceRoller().integers(19, 1));
+        var ballpark = card(40, CardType.STADIUM, BattedBallPhysicsTest.stadium(0, 0));
+        var attack = card(30, CardType.PLAY, new PlayPayload(PlayPayload.Side.DEFENSE, PlayPayload.Tier.BASIC,
+                "ATTACK_ZONE", 0, 0, 0, 30, 0, null));
+        var swing = card(31, CardType.PLAY, new PlayPayload(PlayPayload.Side.OFFENSE, PlayPayload.Tier.BASIC,
+                "CONTACT_SWING", 2, 0, 13, 0, 0, null));
+        var home = fullTeam(1, 101);
+        var away = fullTeam(2, 201);
+        var match = new GameEngine.Match(home, away, ballpark, List.of(attack, swing));
+        var initial = engine.initialize(42, 3, match);
+        var ninthUp = new GameState(42, 12, 1, BOTTOM, 3, 0, 0, 2, 0, 0,
+                GameState.Bases.EMPTY, 1, AWAITING_SWING, pending(PendingPitch.Zone.HEART),
+                null, null, new GameState.TeamState(8, 100, false, List.of(), List.of(), List.of()),
+                initial.away(), initial.status(), null);
+        var result = engine.applyMove(ninthUp, match, 1, new GameEngine.BatterAction(31));
+        assertThat(result.event().outcomeCode()).isEqualTo("STRIKEOUT_SWINGING");
+        assertThat(result.state().home().batterIndex()).isZero();
+    }
+
+    private static GameEngine.Team fullTeam(long userId, long batterId) {
+        var pitch = card(20, CardType.PITCH, new PitchPayload(PitchPayload.PitchClass.FASTBALL, 95, 2300,
+                3, 6, 4, PitchPayload.PrimaryStat.STR, 1, 0, List.of()));
+        var pitcher = new MatchupResolver.Player(card(batterId + 8, CardType.PITCHER, new PitcherPayload(10, 10, 10,
+                10, 10, 10, BatterPayload.Handedness.R, 100, 4, 2, List.of())), List.of());
+        var batters = java.util.stream.LongStream.range(batterId, batterId + 8)
+                .mapToObj(id -> new MatchupResolver.Player(card(id, CardType.BATTER,
+                        new BatterPayload(10, 10, 10, 10, 10, 10, BatterPayload.Handedness.R, 25, 2, List.of())),
+                        List.of())).toList();
+        var lineup = new java.util.ArrayList<MatchupResolver.Player>(9);
+        lineup.addAll(batters);
+        lineup.add(pitcher);
+        return new GameEngine.Team(userId, lineup, pitcher, List.of(pitch), List.of());
+    }
+
     private static GameState state(GameState initial, GameState.Half half, int inning, int outs,
                                    int balls, int strikes, GameState.Bases bases, PendingPitch pitch) {
         return new GameState(initial.gameId(), 12, inning, half, initial.totalInnings(), outs, balls, strikes, 0, 0,

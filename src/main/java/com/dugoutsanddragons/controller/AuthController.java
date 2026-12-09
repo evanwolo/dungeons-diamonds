@@ -1,6 +1,8 @@
 package com.dugoutsanddragons.controller;
 
 import com.dugoutsanddragons.config.AppProperties;
+import com.dugoutsanddragons.config.RequestBudget;
+import com.dugoutsanddragons.dto.ApiError;
 import com.dugoutsanddragons.dto.AuthDtos;
 import com.dugoutsanddragons.model.User;
 import com.dugoutsanddragons.service.AuthService;
@@ -9,6 +11,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +28,14 @@ public class AuthController {
     private static final DateTimeFormatter ISO_UTC = DateTimeFormatter.ISO_INSTANT.withZone(ZoneOffset.UTC);
     private final AuthService authService;
     private final AppProperties properties;
+    private final RequestBudget budget;
+    @Value("${dugouts.secure-cookies:false}")
+    private boolean secureCookies;
 
-    public AuthController(AuthService authService, AppProperties properties) {
+    public AuthController(AuthService authService, AppProperties properties, RequestBudget budget) {
         this.authService = authService;
         this.properties = properties;
+        this.budget = budget;
     }
 
     @GetMapping("/nonce")
@@ -43,10 +51,14 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthDtos.AuthResponse login(@Valid @RequestBody AuthDtos.LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse response) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthDtos.LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse response) {
+        if (!budget.allow("login:" + clientIp(httpRequest) + ":" + request.username().toLowerCase(Locale.ROOT), 12)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "60")
+                    .body(new ApiError("RATE_LIMITED", "Too many sign-in attempts. Try again shortly."));
+        }
         var result = authService.login(request, clientIp(httpRequest), userAgent(httpRequest));
         response.addHeader("Set-Cookie", sessionCookie(result.token(), properties.sessionTtlHours() * 3600).toString());
-        return toResponse(result.user());
+        return ResponseEntity.ok(toResponse(result.user()));
     }
 
     @PostMapping("/logout")
@@ -79,6 +91,6 @@ public class AuthController {
 
     private ResponseCookie sessionCookie(String value, int maxAge) {
         return ResponseCookie.from(properties.sessionCookieName(), value)
-                .httpOnly(true).path("/").sameSite("Lax").maxAge(maxAge).build();
+                .httpOnly(true).secure(secureCookies).path("/").sameSite("Lax").maxAge(maxAge).build();
     }
 }

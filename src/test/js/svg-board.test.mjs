@@ -53,3 +53,23 @@ test('renders outlines, occupied bases, and accessible count without markup inje
     const lamps = svg.children.at(-1).children.filter(child => child.tag === 'circle');
     assert.equal(lamps.filter(lamp => lamp.attributes.fill === 'currentColor').length, 3);
 });
+
+test('positions batter away from pitcher mound so cards do not overlap', () => {
+    const props = new Map();
+    const doc = { createElementNS: (namespace, tag) => ({
+        tag, attributes: {}, children: [],
+        setAttribute(key, value) { this.attributes[key] = value; },
+        append(child) { this.children.push(child); }
+    }) };
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.ownerDocument = doc;
+    svg.replaceChildren = (...children) => { svg.children = children; };
+    svg.parentElement = { style: { setProperty(key, value) { props.set(key, value); } } };
+    renderField(svg, { stadium, bases: { first: null, second: null, third: null }, balls: 0, strikes: 0, outs: 0 });
+    const moundX = parseFloat(props.get('--mound-x'));
+    const batterX = parseFloat(props.get('--batter-x'));
+    const moundY = parseFloat(props.get('--mound-y'));
+    const batterY = parseFloat(props.get('--batter-y'));
+    assert.ok(batterX - moundX >= 18, `expected batterX (${batterX}) - moundX (${moundX}) >= 18%`);
+    assert.ok(batterY - moundY >= 24, `expected batterY (${batterY}) - moundY (${moundY}) >= 24%`);
+});

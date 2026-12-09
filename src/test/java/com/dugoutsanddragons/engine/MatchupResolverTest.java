@@ -37,4 +37,16 @@ class MatchupResolverTest {
         assertThat(result.result()).isEqualTo(MatchupResolver.PlateResult.CONTACT);
         assertThat(result.contact().margin()).isEqualTo(8);
     }
+
+    @Test
+    void resolvePitchPlacesDottedOutcomeOnRequestedShadowCell() {
+        var dice = new FixedDiceRoller().uniforms(.5, .5).integers(19);
+        var fixture = GameEngineTest.fixture();
+        var result = new MatchupResolver(dice).resolvePitch(fixture.home().pitcher(),
+                fixture.home().arsenal().getFirst(), fixture.basicPlays().getFirst(),
+                (StadiumPayload) fixture.stadium().payload(), 100, 1, 3);
+        assertThat(result.pitch().zone()).isEqualTo(PendingPitch.Zone.DOTTED);
+        assertThat(result.pitch().row()).isEqualTo(1);
+        assertThat(result.pitch().column()).isEqualTo(3);
+    }
 }

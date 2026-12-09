@@ -3,8 +3,8 @@ package com.dugoutsanddragons.repository;
 import com.dugoutsanddragons.model.GameState;
 import com.dugoutsanddragons.model.PendingPitch;
 import com.dugoutsanddragons.model.PitchPayload.PitchClass;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -113,11 +113,22 @@ public class GameRepository {
                 status.name(), winner, gameId, "ACTIVE") == 1;
     }
 
+    public boolean hasRecentRewardedMatch(GameRow game, java.time.Instant cutoff) {
+        return Boolean.TRUE.equals(jdbc.query("""
+                SELECT g.id FROM games g
+                WHERE g.id <> ? AND g.updated_at >= ?
+                  AND ((g.home_user_id = ? AND g.away_user_id = ?) OR (g.home_user_id = ? AND g.away_user_id = ?))
+                  AND EXISTS (SELECT 1 FROM user_cards c WHERE c.reward_game_id = g.id)
+                LIMIT 1
+                """, ResultSet::next, game.id(), java.sql.Timestamp.from(cutoff), game.homeUserId(),
+                game.awayUserId(), game.awayUserId(), game.homeUserId()));
+    }
+
     private String writePending(PendingPitch pitch) {
         if (pitch == null) return null;
         try {
             return mapper.writeValueAsString(pitch);
-        } catch (JsonProcessingException failure) {
+        } catch (JacksonException failure) {
             throw new IllegalStateException("Unable to encode pending pitch.", failure);
         }
     }
@@ -128,7 +139,7 @@ public class GameRepository {
             var tree = mapper.readTree(json);
             if (tree.isTextual()) tree = mapper.readTree(tree.textValue());
             return mapper.treeToValue(tree, PendingPitch.class);
-        } catch (JsonProcessingException failure) {
+        } catch (JacksonException failure) {
             throw new IllegalStateException("Invalid stored pending pitch.", failure);
         }
     }

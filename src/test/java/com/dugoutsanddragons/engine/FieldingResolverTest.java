@@ -41,6 +41,25 @@ class FieldingResolverTest {
                 .isEqualTo(FieldingResolver.Outcome.HOME_RUN);
     }
 
+    @Test
+    void usesPositionSpecificInfielderAndOutfielderDexModifiers() {
+        var defense = new FieldingResolver.FieldDefense(0, 0, 0, -2, 4, 4, 0, 0, 0);
+        var situational = new FieldingResolver.Situation(10, 0, 0, false, false, null, null, null, defense);
+        var shortstopGrounder = new BattedBallTelemetry(90, 0, -10, 2000, 140, 1, 10, 0, -24, 138);
+        var thirdBaseGrounder = new BattedBallTelemetry(90, 0, -30, 2000, 140, 1, 10, 0, -70, 121);
+        assertThat(resolve(shortstopGrounder, new FixedDiceRoller().integers(14), situational))
+                .isEqualTo(FieldingResolver.Outcome.GROUNDOUT);
+        assertThat(resolve(thirdBaseGrounder, new FixedDiceRoller().integers(14), situational))
+                .isEqualTo(FieldingResolver.Outcome.SINGLE);
+
+        var leftFieldFly = new BattedBallTelemetry(95, 30, -28, 2200, 285, 3, 45, 0, -134, 252);
+        var centerFieldFly = new BattedBallTelemetry(95, 30, 0, 2200, 240, 3, 45, 0, 0, 240);
+        assertThat(resolve(leftFieldFly, new FixedDiceRoller(), situational))
+                .isEqualTo(FieldingResolver.Outcome.FLYOUT);
+        assertThat(resolve(centerFieldFly, new FixedDiceRoller(), situational))
+                .isEqualTo(FieldingResolver.Outcome.SINGLE);
+    }
+
     private FieldingResolver.Outcome resolve(BattedBallTelemetry ball, FixedDiceRoller dice,
                                             FieldingResolver.Situation situation) {
         return new FieldingResolver(dice).resolve(ball, BattedBallPhysicsTest.stadium(0, 0), situation);

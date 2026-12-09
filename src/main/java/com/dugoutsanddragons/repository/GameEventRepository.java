@@ -4,8 +4,8 @@ import com.dugoutsanddragons.model.BattedBallTelemetry;
 import com.dugoutsanddragons.model.DiceLog;
 import com.dugoutsanddragons.model.GameEvent;
 import com.dugoutsanddragons.model.GameState.Half;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -42,7 +42,7 @@ public class GameEventRepository {
         if (value == null) return null;
         try {
             return mapper.writeValueAsString(value);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw new IllegalStateException("Unable to serialize game event.", invalid);
         }
     }
@@ -53,7 +53,7 @@ public class GameEventRepository {
             var tree = mapper.readTree(json);
             if (tree.isTextual()) tree = mapper.readTree(tree.textValue());
             return mapper.treeToValue(tree, target);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw new IllegalStateException("Invalid stored game event.", invalid);
         }
     }

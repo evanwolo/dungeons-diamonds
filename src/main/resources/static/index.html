@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dugouts &amp; Dragons</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
     <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
@@ -38,68 +41,224 @@
     <section id="view-lobby" class="view" aria-labelledby="lobby-heading" hidden>
         <h2 id="lobby-heading">Lobby</h2>
         <p id="lobby-status" role="status"></p>
-        <h3>Online players</h3>
-        <ul id="lobby-players"></ul>
-        <h3>Challenges</h3>
-        <p id="lobby-challenge-status" role="status"></p>
-        <ul id="lobby-challenges"></ul>
-        <h3>Chat</h3>
-        <ul id="lobby-chat" role="log" aria-label="Lobby chat"></ul>
-        <form id="lobby-chat-form">
-            <label for="lobby-message">Message</label>
-            <input id="lobby-message" required disabled>
-            <button id="lobby-send" type="submit" disabled>Send</button>
-        </form>
-        <section aria-labelledby="loadout-heading">
-            <h3 id="loadout-heading">Loadout</h3>
-            <p id="loadout-status" role="status"></p>
-            <form id="loadout-form" hidden>
-                <p id="loadout-cost" aria-live="polite"></p>
-                <fieldset id="loadout-fields">
-                    <legend>Assignments</legend>
-                    <div id="loadout-slots"></div>
-                    <button type="submit">Save loadout</button>
-                </fieldset>
-            </form>
-        </section>
+        <div class="lobby-layout">
+            <aside class="lobby-sidebar" aria-label="Lobby sidebar">
+                <nav class="sidebar-nav" aria-label="Clubhouse menu">
+                    <h3 id="sidebar-menu-heading">Clubhouse</h3>
+                    <div class="sidebar-nav-buttons">
+                        <button id="nav-roster" type="button" class="sidebar-nav-btn is-active" aria-pressed="true">Roster &amp; Decks</button>
+                        <button id="nav-inventory" type="button" class="sidebar-nav-btn" aria-pressed="false">Card Inventory</button>
+                    </div>
+                </nav>
+                <section class="sidebar-active-deck" aria-labelledby="sidebar-deck-heading">
+                    <h3 id="sidebar-deck-heading">Match Deck</h3>
+                    <label for="sidebar-deck-select" class="visually-hidden">Select deck for matches</label>
+                    <select id="sidebar-deck-select" disabled></select>
+                    <p id="sidebar-deck-meta" class="field-help"></p>
+                </section>
+                <section aria-labelledby="lobby-players-heading">
+                    <h3 id="lobby-players-heading">Online players</h3>
+                    <ul id="lobby-players"></ul>
+                </section>
+                <section aria-labelledby="lobby-challenges-heading">
+                    <h3 id="lobby-challenges-heading">Challenges</h3>
+                    <p id="lobby-challenge-status" role="status"></p>
+                    <ul id="lobby-challenges"></ul>
+                </section>
+                <section aria-labelledby="lobby-chat-heading">
+                    <h3 id="lobby-chat-heading">Chat</h3>
+                    <ul id="lobby-chat" role="log" aria-label="Lobby chat"></ul>
+                    <form id="lobby-chat-form">
+                        <label for="lobby-message">Message</label>
+                        <input id="lobby-message" required disabled>
+                        <button id="lobby-send" type="submit" disabled>Send</button>
+                    </form>
+                </section>
+            </aside>
+            <div class="lobby-main">
+                <section id="roster-panel" aria-labelledby="loadout-heading">
+                    <div class="roster-header">
+                        <h3 id="loadout-heading">Roster &amp; Deck Builder</h3>
+                        <button id="deck-new" type="button" class="secondary" hidden>+ New deck</button>
+                    </div>
+                    <p id="loadout-status" role="status"></p>
+                    <div id="deck-tabs" class="deck-tabs" role="tablist" aria-label="Saved decks"></div>
+                    <form id="loadout-form" hidden>
+                        <div class="deck-editor-bar">
+                            <div class="deck-name-field">
+                                <label for="deck-name">Deck name</label>
+                                <input id="deck-name" name="deckName" maxlength="64" required>
+                            </div>
+                            <div class="deck-cost-wrap">
+                                <p id="loadout-cost" aria-live="polite"></p>
+                                <span id="deck-active-badge" class="deck-active-badge" hidden>Active for matches</span>
+                            </div>
+                        </div>
+                        <div id="loadout-requirements" class="deck-requirements" aria-live="polite"></div>
+                        <fieldset id="loadout-fields">
+                            <legend class="visually-hidden">Roster Assignments</legend>
+                            <div id="loadout-slots" class="loadout-slots-grid"></div>
+                            <div class="deck-actions">
+                                <button id="deck-save" type="submit">Save deck</button>
+                                <button id="deck-save-as" type="button" class="secondary">Save as new</button>
+                                <button id="deck-activate" type="button" class="secondary">Use for matches</button>
+                                <button id="deck-delete" type="button" class="secondary">Delete deck</button>
+                            </div>
+                        </fieldset>
+                    </form>
+                    <dialog id="card-picker-dialog" class="card-picker-dialog" aria-labelledby="card-picker-title">
+                        <div class="card-picker-head">
+                            <div>
+                                <h3 id="card-picker-title">Choose a card</h3>
+                                <p id="card-picker-subtitle" class="field-help"></p>
+                            </div>
+                            <button id="card-picker-close" type="button" class="secondary">Close</button>
+                        </div>
+                        <div class="card-picker-toolbar">
+                            <label for="card-picker-search" class="visually-hidden">Filter cards</label>
+                            <input id="card-picker-search" type="search" placeholder="Search cards…">
+                        </div>
+                        <div id="card-picker-grid" class="card-picker-grid"></div>
+                    </dialog>
+                </section>
+                <section id="inventory-panel" aria-labelledby="inventory-heading" hidden>
+                    <div class="inventory-header">
+                        <h3 id="inventory-heading">Card Inventory</h3>
+                        <p id="inventory-count" role="status" class="field-help"></p>
+                    </div>
+                    <div class="inventory-filters">
+                        <div>
+                            <label for="inventory-search">Search</label>
+                            <input id="inventory-search" type="search" placeholder="Card name or trait…">
+                        </div>
+                        <div>
+                            <label for="inventory-type">Type</label>
+                            <select id="inventory-type">
+                                <option value="ALL">All types</option>
+                                <option value="BATTER">Batters</option>
+                                <option value="PITCHER">Pitchers</option>
+                                <option value="PITCH">Pitches</option>
+                                <option value="EQUIPMENT">Equipment</option>
+                                <option value="PLAY">Plays</option>
+                                <option value="STADIUM">Stadiums</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="inventory-rarity">Rarity</label>
+                            <select id="inventory-rarity">
+                                <option value="ALL">All rarities</option>
+                                <option value="COMMON">Common</option>
+                                <option value="UNCOMMON">Uncommon</option>
+                                <option value="RARE">Rare</option>
+                                <option value="EPIC">Epic</option>
+                                <option value="LEGENDARY">Legendary</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="inventory-grid" class="inventory-grid"></div>
+                </section>
+            </div>
+        </div>
     </section>
 
     <section id="view-game" class="view" aria-labelledby="game-heading" hidden>
-        <h2 id="game-heading">Game</h2>
-        <p id="game-status" role="status"></p>
-        <button id="game-refresh" type="button">Refresh game</button>
-        <p id="game-score"></p>
-        <div class="matchup">
-            <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
-            <article id="game-batter" class="player-card"></article>
-            <article id="game-pitcher" class="player-card"></article>
+        <header class="game-header">
+            <div class="game-header-info">
+                <h2 id="game-heading">Game</h2>
+                <p id="game-score" class="visually-hidden"></p>
+                <p id="game-status" role="status"></p>
+            </div>
+            <div id="game-scoreboard" class="scoreboard" role="region" aria-label="Scoreboard"></div>
+            <div class="game-header-actions">
+                <button id="game-refresh" type="button">Refresh game</button>
+                <button type="button" id="game-concede" class="secondary" hidden>Concede game</button>
+            </div>
+        </header>
+        <div class="game-stage">
+            <div class="matchup">
+                <div class="field-stage">
+                    <svg id="baseball-field" width="100%" role="img" aria-label="Baseball field"></svg>
+                    <article id="game-pitcher" class="player-card"></article>
+                    <article id="game-batter" class="player-card"></article>
+                    <article id="game-runner-first" class="player-card player-card-runner" hidden></article>
+                    <article id="game-runner-second" class="player-card player-card-runner" hidden></article>
+                    <article id="game-runner-third" class="player-card player-card-runner" hidden></article>
+                    <article id="game-fielder-0" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-1" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-2" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-3" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-4" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-5" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-6" class="player-card player-card-fielder" hidden></article>
+                    <article id="game-fielder-7" class="player-card player-card-fielder" hidden></article>
+                </div>
+            </div>
+            <aside class="game-sidebar" aria-label="Play log and chat">
+                <section class="game-panel" aria-labelledby="game-events-heading">
+                    <h3 id="game-events-heading">Recent plays</h3>
+                    <p id="game-telemetry" hidden></p>
+                    <ul id="game-events"></ul>
+                </section>
+                <section class="game-panel game-chat-panel" aria-labelledby="game-chat-heading">
+                    <h3 id="game-chat-heading">Game chat</h3>
+                    <ul id="game-chat" role="log" aria-label="Game chat"></ul>
+                    <form id="game-chat-form">
+                        <label for="game-message" class="visually-hidden">Message</label>
+                        <input id="game-message" placeholder="Message" required disabled>
+                        <button type="submit" id="game-send" disabled>Send</button>
+                    </form>
+                </section>
+            </aside>
         </div>
-        <p id="game-hint" hidden></p>
-        <form id="game-move" hidden>
-            <fieldset id="game-move-fields">
-                <legend>Your move</legend>
-                <fieldset id="game-pitch-field">
-                    <legend>Choose a pitch</legend>
-                    <div id="game-pitch" class="card-hand"></div>
-                </fieldset>
-                <fieldset>
-                    <legend>Choose a play</legend>
-                    <div id="game-play" class="card-hand"></div>
-                </fieldset>
-                <button type="submit">Submit move</button>
-            </fieldset>
-        </form>
-        <h3>Recent plays</h3>
-        <p id="game-telemetry" hidden></p>
-        <ul id="game-events"></ul>
-        <h3>Game chat</h3>
-        <ul id="game-chat" role="log" aria-label="Game chat"></ul>
-        <form id="game-chat-form">
-            <label for="game-message">Message</label>
-            <input id="game-message" required disabled>
-            <button type="submit" id="game-send" disabled>Send</button>
-        </form>
-        <button type="button" id="game-concede" hidden>Concede game</button>
+        <div id="game-control-bar" class="player-control-bar" role="region" aria-label="Player controls" hidden>
+            <div class="control-bar-header">
+                <p id="game-turn-banner" class="control-bar-status" aria-live="polite"></p>
+                <p id="game-hint" hidden></p>
+            </div>
+            <div class="control-bar-layout">
+                <div class="control-bar-hero-slot">
+                    <article id="game-bar-player" class="player-card control-bar-hero-card"></article>
+                </div>
+                <div id="game-batter-dugout" class="control-bar-dugout" hidden>
+                    <article id="game-on-deck" class="player-card control-bar-on-deck-card" aria-label="Batter on deck"></article>
+                    <div class="lineup-popup-wrap">
+                        <button type="button" id="game-lineup-toggle" class="lineup-toggle-btn" aria-expanded="false" aria-controls="game-lineup-popup">Lineup</button>
+                        <div id="game-lineup-popup" class="lineup-popup" role="region" aria-label="Batting lineup" hidden>
+                            <div class="lineup-popup-head">
+                                <h3>Batting lineup</h3>
+                                <button type="button" id="game-lineup-close" class="lineup-close-btn" aria-label="Close lineup">×</button>
+                            </div>
+                            <ol id="game-lineup-list" class="lineup-list"></ol>
+                        </div>
+                    </div>
+                </div>
+                <form id="game-move" hidden>
+                    <fieldset id="game-move-fields">
+                        <legend class="visually-hidden">Your move</legend>
+                        <div class="control-bar-hands">
+                            <fieldset id="game-pitch-field">
+                                <legend>Choose a pitch</legend>
+                                <div id="game-pitch" class="card-hand"></div>
+                            </fieldset>
+                            <fieldset id="game-zone-field" hidden>
+                                <legend>Target zone</legend>
+                                <div class="strike-zone-stage">
+                                    <div id="game-strike-zone" class="strike-zone-box" role="radiogroup" aria-label="Strike zone and corner shadow targets"></div>
+                                    <svg class="strike-zone-plate" viewBox="0 0 120 34" aria-hidden="true">
+                                        <polygon points="10,4 110,4 110,18 60,31 10,18" />
+                                    </svg>
+                                </div>
+                            </fieldset>
+                            <fieldset id="game-play-field">
+                                <legend>Choose a play</legend>
+                                <div id="game-play" class="card-hand"></div>
+                            </fieldset>
+                        </div>
+                        <button type="submit" class="control-bar-submit">Submit move</button>
+                    </fieldset>
+                </form>
+            </div>
+        </div>
         <dialog id="game-result" aria-labelledby="game-result-title">
             <h3 id="game-result-title"></h3>
             <p id="game-final-score"></p>
@@ -109,24 +268,6 @@
         </dialog>
     </section>
 </main>
-<script type="module">
-    import { onViewChange } from '/js/api.js';
-    import { initializeAuth } from '/js/auth.js';
-    import { startLobby, stopLobby } from '/js/lobby.js';
-    import { startLoadout, stopLoadout } from '/js/loadout.js';
-    import { startGame, stopGame } from '/js/game.js';
-    onViewChange(view => {
-        if (view !== 'view-game') stopGame();
-        if (view === 'view-lobby') {
-            startLobby();
-            startLoadout();
-        } else {
-            stopLobby();
-            stopLoadout();
-        }
-        if (view === 'view-game') startGame(document.querySelector('#view-game').dataset.gameId);
-    });
-    initializeAuth();
-</script>
+<script type="module" src="/js/main.js"></script>
 </body>
 </html>

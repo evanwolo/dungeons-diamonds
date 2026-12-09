@@ -5,13 +5,13 @@ This document is the exact wire contract between the Spring Boot backend and the
 ## 1. Global Conventions
 
 - **Content-Type:** `application/json` for all REST requests and responses.
-- **Authentication:** `HttpOnly`, `SameSite=Lax` session cookie named `DD_SESSION`.
+- **Authentication:** `HttpOnly`, `SameSite=Lax` session cookie named `DD_SESSION`; enable `Secure` for HTTPS deployments. The database stores a session digest, not the cookie value.
 - **Uniform Error Envelope:** `{ "code": "NOT_YOUR_TURN", "message": "It is currently your opponent's turn to pitch." }` for all `4xx`/`5xx` responses.
 
 ## 2. Authentication Endpoints (`/api/auth`)
 
 - `GET /api/auth/nonce` (public): returns `{ "nonce": "64-char-hex-string", "expiresAt": "..." }`.
-- `POST /api/auth/register` (public): accepts `{ "username", "password", "nonce" }`; validates username (3–24 alphanumeric/underscore), password (at least 8 characters), and nonce binding; returns `201 { "userId", "username" }`; errors include `INVALID_NONCE`, `VALIDATION_ERROR`, and `USERNAME_TAKEN`.
+- `POST /api/auth/register` (public): accepts `{ "username", "password", "nonce" }`; validates username (3–24 alphanumeric/underscore), password (at least 8 characters, at most 72 UTF-8 bytes), and nonce binding; returns `201 { "userId", "username" }`; errors include `INVALID_NONCE`, `VALIDATION_ERROR`, and `USERNAME_TAKEN`.
 - `POST /api/auth/login` (public): accepts `{ "username", "password" }`; returns `{ "userId", "username", "activeGameId" }` and sets `DD_SESSION`; errors include `INVALID_CREDENTIALS`.
 - `POST /api/auth/logout` (protected): deletes the active session and clears the cookie; returns `204`.
 - `GET /api/auth/me` (protected): returns `{ "userId", "username", "activeGameId" }`.
@@ -42,7 +42,7 @@ This document is the exact wire contract between the Spring Boot backend and the
 ## 5. Gameplay Endpoints
 
 - `GET /api/games/{gameId}/state` (protected, participant only): returns the authoritative, viewer-specific state. Returns `404 NOT_FOUND` if the game does not exist and `403 FORBIDDEN` if the authenticated user is neither participant.
-- `POST /api/games/{gameId}/move` (protected, participant only): pitch payload is `{ "actionType": "PITCH", "pitchCardId", "playCardId" }`; swing payload is `{ "actionType": "BATTER_ACTION", "playCardId" }`; returns `{ "accepted": true, "turnNumber", "gameStatus" }`; errors include `NOT_YOUR_TURN`, `INVALID_PHASE_ACTION`, `ILLEGAL_CARD_USAGE`, and `GAME_FINISHED`.
+- `POST /api/games/{gameId}/move` (protected, participant only): pitch payload is `{ "actionType": "PITCH", "pitchCardId", "playCardId" }` with optional `targetRow` and `targetCol` (`1..3` within the 3×3 strike zone); swing payload is `{ "actionType": "BATTER_ACTION", "playCardId" }`; returns `{ "accepted": true, "turnNumber", "gameStatus" }`; errors include `NOT_YOUR_TURN`, `INVALID_PHASE_ACTION`, `ILLEGAL_CARD_USAGE`, and `GAME_FINISHED`.
 - `POST /api/games/{gameId}/concede` (protected, participant only): returns `{ "gameId", "status": "CONCEDED", "winnerUserId" }`.
 - `GET /api/games/{gameId}/chat` (protected, participant only): returns the latest 50 persisted messages in this game, oldest first, as an array of `CHAT_MESSAGE` payloads. Game chat uses the same nonblank, 500-character limit as lobby chat.
 
@@ -63,7 +63,7 @@ This document is the exact wire contract between the Spring Boot backend and the
 
 ### Post-Match Rewards
 
-Award rewards once, in the same transaction that locks `game_state` with `SELECT ... FOR UPDATE` and transitions an `ACTIVE` game to `FINISHED` or `CONCEDED`. Normal finishes always qualify. A concession qualifies only at inning 2 or later; inning-1 concessions grant neither player any cards.
+Award rewards once, in the same transaction that locks `game_state` with `SELECT ... FOR UPDATE` and transitions an `ACTIVE` game to `FINISHED` or `CONCEDED`. Normal finishes and concessions from inning 2 onward qualify only if the same two players have not already earned rewards together in the previous 24 hours, regardless of home/away order. An unrewarded match does not restart the window.
 
 | Recipient | Cards | Common | Uncommon | Rare | Epic |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -74,7 +74,7 @@ Each card independently draws a uniform card type across all six types, and uses
 
 ## 6. WebSocket Protocol (`/ws`)
 
-Authenticated with the `DD_SESSION` cookie during the HTTP upgrade. Frames are UTF-8 JSON objects shaped as `{ "type": "...", "payload": { ... } }`.
+Authenticated with the `DD_SESSION` cookie during the HTTP upgrade. Sessions are rechecked before routing inbound frames and before sending broadcasts; revoked or expired recipients are closed. Frames are UTF-8 JSON objects shaped as `{ "type": "...", "payload": { ... } }`.
 
 Each `onlinePlayers` entry is `{ "userId", "username" }`. Lobby chat requires a nonblank message of at most 500 characters; lobby messages have no associated game and broadcast with `"gameId": null`. Use `WS_ERROR` with `VALIDATION_ERROR` for malformed or unsupported frames and invalid chat text, and `ROOM_ACCESS_DENIED` for denied room access.
 

@@ -3,6 +3,7 @@ package com.dugoutsanddragons.repository;
 import com.dugoutsanddragons.model.ChatMessage;
 import com.dugoutsanddragons.model.User;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,6 +20,10 @@ public class ChatRepository {
 
     public List<ChatMessage> findRecentLobby(int limit) {
         return recent("LOBBY", null, limit);
+    }
+
+    public void purgeBefore(Instant cutoff) {
+        jdbc.update("DELETE FROM chat_messages WHERE created_at < ?", Timestamp.from(cutoff));
     }
 
     public List<ChatMessage> recent(String room, Long gameId, int limit) {

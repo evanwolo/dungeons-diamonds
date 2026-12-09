@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dugoutsanddragons.model.Session;
 import com.dugoutsanddragons.repository.SessionRepository;
 import com.dugoutsanddragons.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -17,10 +17,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -83,6 +86,9 @@ class LobbyWebSocketIntegrationTest {
         assertThat(players.get(0).path("userId").asLong()).isEqualTo(alice.userId);
         bob.next("PRESENCE_UPDATE");
 
+        alice.send(JOIN);
+        assertThat(alice.next("PRESENCE_UPDATE").path("onlinePlayers")).isEqualTo(players);
+        // Bob's next frame must be chat, not a presence event for the unchanged membership.
         alice.send(CHAT);
         JsonNode message = bob.next("CHAT_MESSAGE");
         assertThat(alice.next("CHAT_MESSAGE")).isEqualTo(message);
@@ -129,6 +135,30 @@ class LobbyWebSocketIntegrationTest {
                         .getResponse().statusCode()).isEqualTo(401));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void closesInvalidIdleRecipientWithoutInterruptingAuthorizedDelivery(boolean expired) throws Exception {
+        String senderName = expired ? "expiry_sender" : "logout_sender";
+        Peer sender = connect(senderName);
+        Peer recipient = connect(expired ? "expiry_recipient" : "logout_recipient");
+        sender.send(JOIN);
+        sender.next("PRESENCE_UPDATE");
+        recipient.send(JOIN);
+        recipient.next("PRESENCE_UPDATE");
+        sender.next("PRESENCE_UPDATE");
+
+        if (expired) {
+            jdbc.update("UPDATE sessions SET expires_at = ? WHERE user_id = ?",
+                    java.sql.Timestamp.from(Instant.now().minusSeconds(1)), recipient.userId);
+        } else {
+            sessions.delete("%064x".formatted(recipient.userId));
+        }
+        sender.send(CHAT);
+        assertThat(sender.next("CHAT_MESSAGE").path("username").asText()).isEqualTo(senderName);
+        assertThat(recipient.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+        assertThat(recipient.frames).isEmpty();
+    }
+
     private Peer connect(String username) {
         long userId = users.insert(username, "unused");
         var peer = new Peer(userId);
@@ -154,12 +184,19 @@ class LobbyWebSocketIntegrationTest {
 
     private class Peer implements WebSocket.Listener {
         private final long userId;
+        private final CompletableFuture<Integer> closed = new CompletableFuture<>();
         private final LinkedBlockingQueue<String> frames = new LinkedBlockingQueue<>();
         private final StringBuilder fragments = new StringBuilder();
         private WebSocket socket;
 
         private Peer(long userId) {
             this.userId = userId;
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onClose(WebSocket socket, int status, String reason) {
+            closed.complete(status);
+            return null;
         }
 
         @Override

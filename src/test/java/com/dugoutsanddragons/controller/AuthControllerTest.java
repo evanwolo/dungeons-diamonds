@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import com.dugoutsanddragons.model.Session;
+import com.dugoutsanddragons.repository.SessionRepository;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -19,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -43,6 +46,7 @@ class AuthControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private SessionRepository sessions;
 
     @BeforeEach
     void clearAccounts() {
@@ -72,6 +76,8 @@ class AuthControllerTest {
                 .andExpect(cookie().attribute("DD_SESSION", "SameSite", "Lax"))
                 .andReturn().getResponse().getCookie("DD_SESSION"));
         assertThat(session.getValue()).matches("[0-9a-f]{64}");
+        assertThat(jdbc.queryForObject("SELECT token FROM sessions WHERE user_id = ?", String.class, userId))
+                .startsWith("!").isNotEqualTo(session.getValue());
         mvc.perform(get("/api/auth/me").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("userId").value(userId))
@@ -81,7 +87,7 @@ class AuthControllerTest {
         mvc.perform(post("/api/auth/logout").cookie(session))
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().maxAge("DD_SESSION", 0));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sessions WHERE token = ?", Integer.class, session.getValue())).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sessions WHERE user_id = ?", Integer.class, userId)).isZero();
         mvc.perform(get("/api/auth/me").cookie(session))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("code").value("UNAUTHORIZED"));
@@ -144,14 +150,50 @@ class AuthControllerTest {
             if (sessionState.equals("expired")) {
                 register("alice", nonce()).andExpect(status().isCreated());
                 Long userId = jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, "alice");
-                jdbc.update("INSERT INTO sessions (token, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
-                        token, userId, "127.0.0.1", USER_AGENT, Timestamp.from(Instant.now().minusSeconds(1)));
+                sessions.insert(new Session(token, userId, "127.0.0.1", USER_AGENT, Instant.now().minusSeconds(1)));
             }
         }
 
         mvc.perform(request).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("message").value("Authentication required."));
+    }
+
+    @Test
+    void migratesActiveSessionWithoutRequiringAnotherLogin() throws Exception {
+        register("legacy", nonce()).andExpect(status().isCreated());
+        Long userId = jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, "legacy");
+        String token = "a".repeat(64);
+        jdbc.update("INSERT INTO sessions (token, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
+                token, userId, "127.0.0.1", USER_AGENT, Timestamp.from(Instant.now().plusSeconds(60)));
+        sessions.migrateLegacyTokens();
+        sessions.migrateLegacyTokens();
+        assertThat(jdbc.queryForObject("SELECT token FROM sessions WHERE user_id = ?", String.class, userId))
+                .startsWith("!").isNotEqualTo(token);
+        mvc.perform(get("/api/auth/me").cookie(new Cookie("DD_SESSION", token)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsPasswordsPastBcryptByteLimitBeforeConsumingNonce() throws Exception {
+        String nonce = nonce();
+        request("/api/auth/register", Map.of("username", "unicode", "password", "é".repeat(37), "nonce", nonce))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("code").value("VALIDATION_ERROR"));
+        register("unicode", nonce).andExpect(status().isCreated());
+    }
+
+    @Test
+    void providesSecurityHeadersAndBoundsApiWrites() throws Exception {
+        mvc.perform(get("/api/auth/nonce"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Content-Security-Policy"));
+        mvc.perform(post("/api/auth/login").contentType("application/json").content(" ".repeat(65_537)))
+                .andExpect(status().isPayloadTooLarge());
+        mvc.perform(post("/api/auth/login").header("Origin", "https://example.invalid")
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("code").value("ORIGIN_DENIED"));
     }
 
     @Test

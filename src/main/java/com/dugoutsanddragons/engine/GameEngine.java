@@ -50,7 +50,11 @@ public final class GameEngine {
         long playCardId();
     }
 
-    public record PitchMove(long pitchCardId, long playCardId) implements Move {}
+    public record PitchMove(long pitchCardId, long playCardId, Integer targetRow, Integer targetCol) implements Move {
+        public PitchMove(long pitchCardId, long playCardId) {
+            this(pitchCardId, playCardId, null, null);
+        }
+    }
     public record BatterAction(long playCardId) implements Move {}
     public record MoveResult(GameState state, GameEvent event) {}
 
@@ -80,7 +84,8 @@ public final class GameEngine {
         Card pitch = findCard(defense.arsenal(), move.pitchCardId());
         if (!(pitch.payload() instanceof PitchPayload)) throw new IllegalCardUsageException();
         Card play = play(match, oldTeam, move.playCardId(), PlayPayload.Side.DEFENSE);
-        var result = matchup.resolvePitch(defense.pitcher(), pitch, play, stadium(match), oldTeam.pitcherStamina());
+        var result = matchup.resolvePitch(defense.pitcher(), pitch, play, stadium(match), oldTeam.pitcherStamina(),
+                move.targetRow(), move.targetCol());
         TeamState nextTeam = consume(oldTeam, play);
         nextTeam = new TeamState(nextTeam.batterIndex(), result.remainingStamina(), nextTeam.calledShotUsed(),
                 nextTeam.deck(), nextTeam.hand(), nextTeam.discard());
@@ -212,9 +217,11 @@ public final class GameEngine {
                                                PlayPayload defense, BattedBallTelemetry ball, Match match) {
         int sumDex = pitching.lineup().stream().mapToInt(player -> player.effectiveStats(stats).dex()).sum();
         int defenseDex = modifier(Math.floorDiv(sumDex, pitching.lineup().size()));
+        var fieldDefense = fieldDefense(pitching, defenseDex);
         var outcome = fielding.resolve(ball, stadium(match), new FieldingResolver.Situation(
                 batter.effectiveStats(stats).dex(), defenseDex, inning.outs, inning.runners[0] != null,
-                inning.runners[2] != null, offense.specialRule(), defense.specialRule(), match.stadium().traitCode()));
+                inning.runners[2] != null, offense.specialRule(), defense.specialRule(),
+                match.stadium().traitCode(), fieldDefense));
         inning.completedPlate = true;
         switch (outcome) {
             case HOME_RUN -> {
@@ -363,6 +370,22 @@ public final class GameEngine {
     private MatchupResolver.Player runner(Team team, long id) {
         return team.lineup().stream().filter(player -> player.card().id() == id)
                 .findFirst().orElseThrow(IllegalCardUsageException::new);
+    }
+
+    private FieldingResolver.FieldDefense fieldDefense(Team pitching, int fallbackDexMod) {
+        if (pitching.lineup().size() < 8) {
+            return FieldingResolver.FieldDefense.uniform(fallbackDexMod);
+        }
+        return new FieldingResolver.FieldDefense(
+                dexMod(pitching.lineup().get(0)), dexMod(pitching.lineup().get(1)),
+                dexMod(pitching.lineup().get(2)), dexMod(pitching.lineup().get(3)),
+                dexMod(pitching.lineup().get(4)), dexMod(pitching.lineup().get(5)),
+                dexMod(pitching.lineup().get(6)), dexMod(pitching.lineup().get(7)),
+                dexMod(pitching.pitcher()));
+    }
+
+    private int dexMod(MatchupResolver.Player player) {
+        return modifier(player.effectiveStats(stats).dex());
     }
 
     private int runnerDex(Team team, long id) {

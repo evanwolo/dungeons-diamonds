@@ -1,9 +1,9 @@
 package com.dugoutsanddragons.repository;
 
 import com.dugoutsanddragons.model.*;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -114,7 +114,7 @@ public class CardRepository {
             // H2 stores a SQL string in a JSON column as a JSON string; MySQL stores the object.
             if (tree.isTextual()) tree = mapper.readTree(tree.textValue());
             return mapper.treeToValue(tree, target);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw new IllegalStateException("Invalid stored " + type + " payload.", invalid);
         }
     }
@@ -122,7 +122,7 @@ public class CardRepository {
     private String writePayload(Card.Payload payload) {
         try {
             return mapper.writeValueAsString(payload);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw new IllegalStateException("Unable to serialize card payload.", invalid);
         }
     }
