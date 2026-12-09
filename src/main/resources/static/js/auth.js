@@ -19,17 +19,25 @@ export async function initializeAuth() {
         nonce = null;
         password.value = '';
         const registering = mode === 'register';
-        heading.textContent = registering ? 'Create your account' : 'Sign in to the clubhouse';
+        heading.textContent = registering
+            ? 'Create your account'
+            : 'Sign in to the clubhouse';
         submit.textContent = registering ? 'Create account' : 'Sign in';
-        toggle.textContent = registering ? 'Back to sign in' : 'Create an account';
-        password.autocomplete = registering ? 'new-password' : 'current-password';
+        toggle.textContent = registering
+            ? 'Back to sign in'
+            : 'Create an account';
+        password.autocomplete = registering
+            ? 'new-password'
+            : 'current-password';
         password.minLength = registering ? 8 : 1;
         if (registering) username.pattern = '[A-Za-z0-9_]{3,24}';
         else username.removeAttribute('pattern');
         document.querySelector('#username-help').textContent = registering
-            ? '3–24 letters, numbers, or underscores.' : 'Your account username.';
+            ? '3–24 letters, numbers, or underscores.'
+            : 'Your account username.';
         document.querySelector('#password-help').textContent = registering
-            ? 'Use at least 8 characters.' : 'Your account password.';
+            ? 'Use at least 8 characters.'
+            : 'Your account password.';
     }
 
     async function perform(message, action) {
@@ -57,7 +65,8 @@ export async function initializeAuth() {
 
     function routeUser(user) {
         document.querySelector('#current-user').textContent = user.username;
-        document.querySelector('#view-game').dataset.gameId = user.activeGameId == null ? '' : String(user.activeGameId);
+        document.querySelector('#view-game').dataset.gameId =
+            user.activeGameId == null ? '' : String(user.activeGameId);
         status.textContent = '';
         password.value = '';
         showView(user.activeGameId == null ? 'view-lobby' : 'view-game');
@@ -72,28 +81,40 @@ export async function initializeAuth() {
         if (!busy) username.focus();
     });
 
-    form.addEventListener('submit', async event => {
+    form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!form.reportValidity()) return;
-        await perform(mode === 'register' ? 'Creating your account…' : 'Signing in…', async () => {
-            const credentials = { username: username.value, password: password.value };
-            if (mode === 'login') {
-                routeUser(await apiRequest('POST', '/api/auth/login', credentials));
-                return;
-            }
+        await perform(
+            mode === 'register' ? 'Creating your account…' : 'Signing in…',
+            async () => {
+                const credentials = {
+                    username: username.value,
+                    password: password.value
+                };
+                if (mode === 'login') {
+                    routeUser(
+                        await apiRequest('POST', '/api/auth/login', credentials)
+                    );
+                    return;
+                }
 
-            if (!nonce || Date.parse(nonce.expiresAt) <= Date.now()) await refreshNonce();
-            const token = nonce.nonce;
-            nonce = null;
-            try {
-                await apiRequest('POST', '/api/auth/register', { ...credentials, nonce: token });
-            } catch (error) {
-                if (error.code === 'INVALID_NONCE') await refreshNonce();
-                throw error;
+                if (!nonce || Date.parse(nonce.expiresAt) <= Date.now())
+                    await refreshNonce();
+                const token = nonce.nonce;
+                nonce = null;
+                try {
+                    await apiRequest('POST', '/api/auth/register', {
+                        ...credentials,
+                        nonce: token
+                    });
+                } catch (error) {
+                    if (error.code === 'INVALID_NONCE') await refreshNonce();
+                    throw error;
+                }
+                setMode('login');
+                status.textContent = 'Account created. Sign in to continue.';
             }
-            setMode('login');
-            status.textContent = 'Account created. Sign in to continue.';
-        });
+        );
     });
 
     logout.addEventListener('click', async () => {

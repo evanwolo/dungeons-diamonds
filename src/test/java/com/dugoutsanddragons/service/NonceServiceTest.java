@@ -1,20 +1,22 @@
 package com.dugoutsanddragons.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.dugoutsanddragons.config.AppProperties;
 import com.dugoutsanddragons.exception.InvalidNonceException;
 import com.dugoutsanddragons.repository.NonceRepository;
-import java.time.Instant;
-import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class NonceServiceTest {
@@ -28,8 +30,15 @@ class NonceServiceTest {
 
     @Test
     void rejectsExpiredNonce() {
-        when(nonceRepository.findForUpdate("n".repeat(64))).thenReturn(Optional.of(
-                new NonceRepository.NonceRecord("n".repeat(64), "ip", "agent", Instant.now().minusSeconds(1), false)));
+        when(nonceRepository.findForUpdate("n".repeat(64)))
+                .thenReturn(
+                        Optional.of(
+                                new NonceRepository.NonceRecord(
+                                        "n".repeat(64),
+                                        "ip",
+                                        "agent",
+                                        Instant.now().minusSeconds(1),
+                                        false)));
 
         assertThatThrownBy(() -> nonceService.consume("n".repeat(64), "ip", "agent"))
                 .isInstanceOf(InvalidNonceException.class);
@@ -38,8 +47,15 @@ class NonceServiceTest {
 
     @Test
     void rejectsReplayedNonce() {
-        when(nonceRepository.findForUpdate("n".repeat(64))).thenReturn(Optional.of(
-                new NonceRepository.NonceRecord("n".repeat(64), "ip", "agent", Instant.now().plusSeconds(60), true)));
+        when(nonceRepository.findForUpdate("n".repeat(64)))
+                .thenReturn(
+                        Optional.of(
+                                new NonceRepository.NonceRecord(
+                                        "n".repeat(64),
+                                        "ip",
+                                        "agent",
+                                        Instant.now().plusSeconds(60),
+                                        true)));
 
         assertThatThrownBy(() -> nonceService.consume("n".repeat(64), "ip", "agent"))
                 .isInstanceOf(InvalidNonceException.class);
@@ -48,8 +64,15 @@ class NonceServiceTest {
 
     @Test
     void rejectsMismatchedBinding() {
-        when(nonceRepository.findForUpdate("n".repeat(64))).thenReturn(Optional.of(
-                new NonceRepository.NonceRecord("n".repeat(64), "ip", "agent", Instant.now().plusSeconds(60), false)));
+        when(nonceRepository.findForUpdate("n".repeat(64)))
+                .thenReturn(
+                        Optional.of(
+                                new NonceRepository.NonceRecord(
+                                        "n".repeat(64),
+                                        "ip",
+                                        "agent",
+                                        Instant.now().plusSeconds(60),
+                                        false)));
 
         assertThatThrownBy(() -> nonceService.consume("n".repeat(64), "other-ip", "agent"))
                 .isInstanceOf(InvalidNonceException.class);
@@ -58,8 +81,15 @@ class NonceServiceTest {
 
     @Test
     void consumesValidNonce() {
-        when(nonceRepository.findForUpdate("n".repeat(64))).thenReturn(Optional.of(
-                new NonceRepository.NonceRecord("n".repeat(64), "ip", "agent", Instant.now().plusSeconds(60), false)));
+        when(nonceRepository.findForUpdate("n".repeat(64)))
+                .thenReturn(
+                        Optional.of(
+                                new NonceRepository.NonceRecord(
+                                        "n".repeat(64),
+                                        "ip",
+                                        "agent",
+                                        Instant.now().plusSeconds(60),
+                                        false)));
 
         nonceService.consume("n".repeat(64), "ip", "agent");
 
@@ -77,8 +107,15 @@ class NonceServiceTest {
 
     @Test
     void rejectsMismatchedUserAgent() {
-        when(nonceRepository.findForUpdate("n".repeat(64))).thenReturn(Optional.of(
-                new NonceRepository.NonceRecord("n".repeat(64), "ip", "agent", Instant.now().plusSeconds(60), false)));
+        when(nonceRepository.findForUpdate("n".repeat(64)))
+                .thenReturn(
+                        Optional.of(
+                                new NonceRepository.NonceRecord(
+                                        "n".repeat(64),
+                                        "ip",
+                                        "agent",
+                                        Instant.now().plusSeconds(60),
+                                        false)));
 
         assertThatThrownBy(() -> nonceService.consume("n".repeat(64), "ip", "other-agent"))
                 .isInstanceOf(InvalidNonceException.class);
